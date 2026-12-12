@@ -238,7 +238,7 @@ V.programa = () => {
   $("#view").innerHTML = `
   <div class="titulo-vista"><div><h2>Programa y asignaciones</h2><p>Propón el mes con un toque y ajusta lo que quieras. 🔒 fija una asignación para que no cambie.</p></div>
     <div class="spacer"></div>${selectorMes()}
-    <button class="btn oro" id="gen">✨ Proponer asignaciones</button>
+    <button class="btn oro" id="gen">Proponer asignaciones</button>
     <button class="btn" id="regen" title="Vuelve a calcular todo lo que no esté fijado">↻ Rehacer el mes</button>
     <button class="btn" id="nuevaSem">+ Semana</button></div>
   <div id="avisos"></div><div id="sems"></div>`;
