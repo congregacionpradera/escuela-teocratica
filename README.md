@@ -10,6 +10,9 @@ App para asignar las partes de la reunión Vida y Ministerio Cristianos con rota
 - **Asignaciones:** un mensaje por estudiante con su parte, su ayudante y la sala, listo para copiar o enviar por WhatsApp.
 - **Hermanos:** ancianos, siervos ministeriales, varones y hermanas, con lo que cada uno puede hacer y sus ausencias.
 - **Historial:** cuántas partes ha tenido cada uno y cuándo.
+- **Ajustes → Pautas e instrucciones:** resumen por párrafo de las Instrucciones para la reunión Vida y Ministerio Cristianos (S-38-S 8/26), con buscador y enlace al documento oficial en jw.org. El resumen está en `data/pautas.js`; si sale una versión nueva del S-38, se actualiza ahí.
+- **Modo administrador:** cambiar nombramientos, capacidades, la lista de hermanos y los datos de la congregación pide la clave de administrador (botón 🔑 en Hermanos y en Ajustes). Sin ella, cada uno solo puede anotar ausencias y notas. Es un candado de la app contra cambios por error; la protección de los nombres es el cifrado.
+- **Instalar en el celular:** botón 📲 en la pantalla de entrada y en Ajustes. Al compartir el enlace se ve una tarjeta con la imagen `vista-previa.jpg`.
 - Funciona sin internet y se puede instalar en el celular ("Agregar a pantalla de inicio").
 
 ## Privacidad

@@ -16,16 +16,17 @@ button{cursor:pointer}
 /* Encabezado */
 .top{background:var(--oscuro);color:#fff;position:sticky;top:0;z-index:20}
 .lock-sup{font:600 13px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--gris);margin-top:4px}
-.top .wrap{max-width:1180px;margin:0 auto;padding:12px 18px 0}
+.top .wrap{max-width:1180px;margin:0 auto;padding:16px 18px 0}
 .brand{display:flex;align-items:center;gap:12px}
 .brand svg{flex:none}
-.brand h1{font-size:20px;line-height:1.1;font-weight:700}
+.brand h1{font-size:21px;line-height:1.15;font-weight:700;letter-spacing:.3px}
 .monograma{width:38px;height:38px;border-radius:8px;background:var(--azul);color:#fff;display:grid;place-items:center;font:700 15px var(--sans);letter-spacing:.5px;flex:none}
 .monograma.grande{width:60px;height:60px;font-size:22px;border-radius:12px;margin:0 auto}
-.brand small{display:block;font:500 12px/1.3 var(--sans);color:#c0c0c0;letter-spacing:.6px;text-transform:uppercase}
-.tabs{display:flex;gap:2px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
-.tabs button{background:none;border:0;color:#fff;opacity:.7;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500}
-.tabs button.on{opacity:1;border-color:#9fb9e3;font-weight:600}
+.brand small{display:block;margin-top:7px;font:500 12px/1.3 var(--sans);color:#b9c6dc;letter-spacing:1.4px;text-transform:uppercase}
+.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto;scrollbar-width:none}
+.tabs button{background:none;border:0;color:#fff;opacity:.72;padding:10px 16px;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;white-space:nowrap;font-weight:500;transition:background .15s,opacity .15s}
+.tabs button:hover{opacity:1;background:rgba(255,255,255,.07)}
+.tabs button.on{opacity:1;background:rgba(159,185,227,.16);border-color:#9fb9e3;font-weight:600}
 main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
 
 /* Componentes */
@@ -48,7 +49,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #9fb9e3;border-color:v
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-size:14px}
 
 /* Pantalla de clave */
-.lock{position:fixed;inset:0;background:#2a2622;display:grid;place-items:start start;z-index:50;padding:max(20px,4vh) 20px 20px max(20px,4vw);overflow:hidden}
+.lock{position:fixed;inset:0;background:#2a2622;display:grid;place-items:center start;z-index:50;padding:20px 20px max(20px,22vh) max(20px,6vw);overflow:hidden}
 .lock::after{content:"";position:absolute;inset:0;background:url(fondo.jpg) 40% center/cover no-repeat}
 .lock .card{position:relative;z-index:1}
 @media (max-width:700px){.lock{place-items:start center;padding:24px 16px}.lock::after{background-position:35% center}}
@@ -153,3 +154,20 @@ table.tabla{width:100%;border-collapse:collapse;background:#fff;border:1px solid
   .hoja{box-shadow:none;width:100%;padding:8mm 6mm;page-break-after:always}
   @page{size:letter;margin:8mm}
 }
+
+/* Pautas e instrucciones (Ajustes) */
+.pautas .sec{border-radius:6px;margin:14px 0 6px}
+.pa-item{border-bottom:1px solid #efece6}
+.pa-item summary{cursor:pointer;padding:9px 4px;font-weight:600;list-style-position:outside}
+.pa-item summary:hover{background:#faf8f3}
+.pa-n{display:inline-block;min-width:64px;font:600 12px var(--sans);color:var(--gris)}
+.pa-item ul{margin:0 0 10px;padding-left:24px}
+.pa-item li{margin:3px 0;line-height:1.45}
+a.btn{text-decoration:none;display:inline-block}
+
+/* Modo administrador */
+fieldset.bloque{border:0;margin:0;padding:0;min-width:0}
+fieldset.bloque.card{border:1px solid var(--linea);padding:16px}
+fieldset.bloque[disabled]{opacity:.62}
+.btn.adm.on{background:#fff4d6;border-color:#d7b25b;color:#6b4e00;font-weight:600}
+.enlace-instalar{display:block;margin:12px auto 0;background:none;border:0;color:#2f4f86;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
