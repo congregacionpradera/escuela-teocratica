@@ -48,8 +48,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #9fb9e3;border-color:v
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-size:14px}
 
 /* Pantalla de clave */
-.lock{position:fixed;inset:0;background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(fondo.jpg) 70% center/cover no-repeat,var(--papel);display:grid;place-items:start center;z-index:50;padding:max(20px,4vh) 20px 20px}
-@media (max-width:700px){.lock{place-items:end center;padding:20px 16px 28px;background-position:62% center}}
+.lock{position:fixed;inset:0;background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(fondo.jpg) center/cover no-repeat,var(--papel);display:grid;place-items:start start;z-index:50;padding:max(20px,5vh) 20px 20px max(20px,5vw)}
+@media (max-width:700px){.lock{place-items:start center;padding:24px 16px;background-position:30% center}}
 .lock .card{max-width:400px;width:100%;text-align:center;padding:32px 28px;border-top:5px solid var(--azul);box-shadow:0 18px 50px rgba(0,0,0,.35);background:rgba(255,255,255,.21);-webkit-backdrop-filter:blur(7px) saturate(1.2);backdrop-filter:blur(7px) saturate(1.2);border:1px solid rgba(255,255,255,.55);box-shadow:0 18px 50px rgba(0,0,0,.25)}
 .lock h2{font-size:25px;margin:4px 0 6px}
 .lock input[type=password]{width:100%;margin:16px 0 10px;text-align:center;font-size:17px}
