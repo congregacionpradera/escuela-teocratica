@@ -48,8 +48,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #9fb9e3;border-color:v
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-size:14px}
 
 /* Pantalla de clave */
-.lock{position:fixed;inset:0;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.2)),url(fondo.jpg) center/cover no-repeat,var(--papel);display:grid;place-items:center;z-index:50;padding:20px}
-.lock .card{max-width:400px;width:100%;text-align:center;padding:32px 28px;border-top:5px solid var(--azul);box-shadow:0 18px 50px rgba(0,0,0,.35);background:rgba(255,255,255,.6);backdrop-filter:blur(4px)}
+.lock{position:fixed;inset:0;background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(fondo.jpg) center/cover no-repeat,var(--papel);display:grid;place-items:center;z-index:50;padding:20px}
+.lock .card{max-width:400px;width:100%;text-align:center;padding:32px 28px;border-top:5px solid var(--azul);box-shadow:0 18px 50px rgba(0,0,0,.35);background:rgba(255,255,255,.5);backdrop-filter:blur(3px)}
 .lock h2{font-size:25px;margin:4px 0 6px}
 .lock input[type=password]{width:100%;margin:16px 0 10px;text-align:center;font-size:17px}
 .lock .err{color:var(--vida);min-height:20px;font-size:14px}
