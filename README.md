@@ -2,7 +2,7 @@
 
 App para asignar las partes de la reunión Vida y Ministerio Cristianos con rotación automática según el nombramiento y las capacidades de cada hermano y hermana.
 
-**Dirección:** https://congregacionpradera.github.io/escuela-teocratica/
+**Dirección:** https://congregacionpradera.github.io/escuela-teocratica/ · Proyecto aparte de las tarjetas de territorio (congregacionpradera.github.io).
 
 ## Qué hace
 - **Programa:** carga las semanas de la Guía de actividades (enero y febrero de 2027 ya están). El botón *Proponer asignaciones* llena el mes respetando las reglas de las Instrucciones (S-38) y rotando para que no se repitan las mismas personas en las mismas partes. Cada asignación se puede cambiar a mano; con 🔒 queda fija.
