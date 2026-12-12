@@ -11,6 +11,36 @@ let S = null;          // estado
 const localStorage = (() => { try { const t = window.localStorage; t.setItem("_t", "1"); t.removeItem("_t"); return t; }
   catch { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
 let vista = "programa";
+
+/* ---------- Administrador ----------
+   Cambiar nombramientos, capacidades, la lista de hermanos y los ajustes de la congregación pide la clave de administrador.
+   Aquí solo se guarda su huella SHA-256, nunca la clave. Es un candado de la app: evita cambios por error,
+   pero no reemplaza el cifrado de los datos. */
+const ADMIN_HUELLA = "e831f2b9c2ff5993d9e4d9d0c1f8bd53a04ca8a00abe56c50d588ac3ed88f2cb";
+const sesion = (() => { try { const t = window.sessionStorage; t.setItem("_t", "1"); t.removeItem("_t"); return t; } catch { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
+let admin = sesion.getItem("etp_admin") === "1";
+async function huellaAdmin(t) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("etp-admin|" + t.trim().toUpperCase()));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function pedirAdmin() {
+  const d = $("#dlg");
+  d.innerHTML = `<header><h3>Modo administrador</h3></header><form class="cuerpo" id="admForm">
+    <p class="muted" style="margin-top:0">Para cambiar nombramientos, capacidades, la lista de hermanos o los ajustes de la congregación.</p>
+    <input type="password" id="admClave" placeholder="Clave de administrador" autocomplete="off" style="width:100%">
+    <div id="admErr" style="color:var(--vida);min-height:20px;font-size:14px;margin:6px 0"></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="admNo">Cancelar</button><button class="btn prim">Entrar como administrador</button></div></form>`;
+  d.showModal(); $("#admClave").focus();
+  $("#admNo").onclick = () => d.close();
+  $("#admForm").onsubmit = async e => {
+    e.preventDefault();
+    if (await huellaAdmin($("#admClave").value) !== ADMIN_HUELLA) { $("#admErr").textContent = "Esa no es la clave de administrador."; return; }
+    admin = true; sesion.setItem("etp_admin", "1"); d.close(); render(); toast("Modo administrador activo");
+  };
+}
+function salirAdmin() { admin = false; sesion.removeItem("etp_admin"); render(); toast("Saliste del modo administrador"); }
+const botonAdmin = () => admin ? `<button class="btn adm on" id="btnAdm" title="Salir del modo administrador">🔓 Administrador · Salir</button>` : `<button class="btn adm" id="btnAdm">🔑 Administrador</button>`;
+const enlazarAdmin = () => { const b = $("#btnAdm"); if (b) b.onclick = () => admin ? salirAdmin() : pedirAdmin(); };
 let mesSel = null;
 
 /* ---------- Capacidades y reglas ---------- */
@@ -441,8 +471,8 @@ Se presentará en: ${x.sala}`).join("\n\n") + `\n\nPrepare su intervención con 
 
 /* Hermanos */
 V.hermanos = () => {
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Hermanos y hermanas</h2><p>Toca un nombre para cambiar su nombramiento, lo que puede hacer o sus ausencias.</p></div>
-  <div class="spacer"></div><input type="text" id="busca" placeholder="Buscar"><button class="btn prim" id="addH">+ Agregar</button></div><div class="grupos" id="grupos"></div>`;
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Hermanos y hermanas</h2><p>${admin ? "Modo administrador: puedes cambiar nombramientos, capacidades y la lista." : "Toca un nombre para ver lo que puede hacer o anotar sus ausencias. Los nombramientos y capacidades los cambia el administrador."}</p></div>
+  <div class="spacer"></div><input type="text" id="busca" placeholder="Buscar">${botonAdmin()}${admin ? `<button class="btn prim" id="addH">+ Agregar</button>` : ""}</div><div class="grupos" id="grupos"></div>`;
   const G = [["anciano", "Ancianos", p => p.nom === "anciano"], ["siervo", "Siervos ministeriales", p => p.nom === "siervo"],
     ["varon", "Varones", p => p.nom === "publicador" && p.sexo === "H"], ["hermana", "Hermanas", p => p.sexo === "M"]];
   const dibujar = q => {
@@ -455,13 +485,18 @@ V.hermanos = () => {
   };
   dibujar("");
   $("#busca").oninput = e => dibujar(e.target.value.toLowerCase());
-  $("#addH").onclick = () => editarPersona(null);
+  enlazarAdmin();
+  if (admin) $("#addH").onclick = () => editarPersona(null);
 };
 function editarPersona(p) {
   const nuevo = !p;
+  if (nuevo && !admin) return pedirAdmin();
+  const bloq = admin ? "" : "disabled";
   p = p ? JSON.parse(JSON.stringify(p)) : { id: "", nombre: "", sexo: "M", nom: "publicador", familia: "", activo: true, caps: { demo: true, ayudante: true }, notas: "", ausencias: [] };
   const d = $("#dlg");
   d.innerHTML = `<header><h3>${nuevo ? "Agregar hermano o hermana" : esc(p.nombre)}</h3></header><div class="cuerpo">
+    ${admin ? "" : `<div class="aviso" style="margin-bottom:12px">Aquí puedes anotar ausencias y notas. El nombre, el nombramiento y lo que puede hacer los cambia el administrador.</div>`}
+    <fieldset class="bloque" ${bloq}>
     <div class="campo"><label>Nombre completo</label><input type="text" id="hn" value="${esc(p.nombre)}"></div>
     <div class="row"><div class="campo" style="flex:1"><label>Sexo</label><select id="hs"><option value="H" ${p.sexo === "H" ? "selected" : ""}>Hombre</option><option value="M" ${p.sexo === "M" ? "selected" : ""}>Mujer</option></select></div>
     <div class="campo" style="flex:1.4"><label>Nombramiento</label><select id="hm">${Object.entries(NOMB).map(([k, v]) => `<option value="${k}" ${p.nom === k ? "selected" : ""}>${v}</option>`).join("")}</select></div></div>
@@ -469,15 +504,20 @@ function editarPersona(p) {
     <label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="ha" ${p.activo ? "checked" : ""}> Activo</label></div>
     <datalist id="familias">${[...new Set(S.hermanos.map(x => x.familia).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join("")}</datalist>
     <div class="campo"><label>Puede hacer</label><div class="caps">${CAPS.map(([k, v]) => `<label><input type="checkbox" data-cap="${k}" ${p.caps[k] ? "checked" : ""}> ${v}</label>`).join("")}</div></div>
+    </fieldset>
     <div class="campo"><label>Ausencias (no se le asigna en esas fechas)</label><div id="aus">${(p.ausencias || []).map(a => filaAus(a)).join("")}</div><button type="button" class="btn peq" id="addAus">+ Ausencia</button></div>
     <div class="campo"><label>Notas</label><textarea id="hno" rows="2">${esc(p.notas)}</textarea></div></div>
-    <footer>${nuevo ? "" : `<button class="btn" id="del" style="margin-right:auto;color:var(--vida)">Eliminar</button>`}<button class="btn" id="cancel">Cancelar</button><button class="btn prim" id="ok">Guardar</button></footer>`;
+    <footer>${nuevo || !admin ? "" : `<button class="btn" id="del" style="margin-right:auto;color:var(--vida)">Eliminar</button>`}<button class="btn" id="cancel">Cancelar</button><button class="btn prim" id="ok">Guardar</button></footer>`;
   d.showModal();
   const conQ = () => d.querySelectorAll(".qa").forEach(b => b.onclick = () => b.parentElement.remove()); conQ();
   $("#addAus", d).onclick = () => { $("#aus", d).insertAdjacentHTML("beforeend", filaAus({ desde: "", hasta: "" })); conQ(); };
   $("#cancel", d).onclick = () => d.close();
-  if (!nuevo) $("#del", d).onclick = () => { if (confirm(`¿Eliminar a ${p.nombre}? Si solo dejó de asistir, mejor desmarca “Activo”.`)) { S.hermanos = S.hermanos.filter(x => x.id !== p.id); guardar(); d.close(); render(); } };
+  if (!nuevo && admin) $("#del", d).onclick = () => { if (confirm(`¿Eliminar a ${p.nombre}? Si solo dejó de asistir, mejor desmarca “Activo”.`)) { S.hermanos = S.hermanos.filter(x => x.id !== p.id); guardar(); d.close(); render(); } };
   $("#ok", d).onclick = () => {
+    if (!admin) {
+      const o = { ...per(p.id), notas: $("#hno", d).value, ausencias: [...d.querySelectorAll(".fa")].map(r => ({ desde: r.querySelector(".d").value, hasta: r.querySelector(".h").value })).filter(a => a.desde) };
+      S.hermanos[S.hermanos.findIndex(x => x.id === p.id)] = o; guardar(); d.close(); render(); toast("Guardado"); return;
+    }
     const n = $("#hn", d).value.trim(); if (!n) return alert("Escribe el nombre.");
     const o = { ...p, nombre: n, sexo: $("#hs", d).value, nom: $("#hm", d).value, familia: $("#hf", d).value.trim(), activo: $("#ha", d).checked, notas: $("#hno", d).value, caps: {} };
     d.querySelectorAll("[data-cap]").forEach(c => { if (c.checked) o.caps[c.dataset.cap] = true; });
@@ -507,11 +547,43 @@ V.historial = () => {
   dibujar(""); $("#fg").onchange = e => dibujar(e.target.value);
 };
 
+/* Pautas e instrucciones (resumen del S-38, ver data/pautas.js) */
+const SEC_PAUTAS = { G: ["Inicio de la reunión", "G"], T: ["Tesoros de la Biblia", "T"], M: ["Seamos mejores maestros", "M"], V: ["Nuestra vida cristiana", "V"], O: ["Organización y casos especiales", "G"] };
+function pautasHTML() {
+  const P = window.PAUTAS; if (!P) return "";
+  return `<h3 style="margin:26px 0 10px">Pautas e instrucciones de la reunión</h3>
+  <div class="card pautas" style="max-width:720px">
+    <p style="margin-top:0">Resumen de las <b>Instrucciones para la reunión Vida y Ministerio Cristianos (${esc(P.version)})</b>, con el número de párrafo. Es un resumen para consultar rápido: ante cualquier duda, manda el texto oficial.</p>
+    <div class="row" style="margin-bottom:12px"><a class="btn prim" href="${P.fuente}" target="_blank" rel="noopener">Abrir las instrucciones oficiales en jw.org ↗</a><a class="btn" href="${P.guia}" target="_blank" rel="noopener">Guía de actividades ↗</a></div>
+    <input type="text" id="pa-q" placeholder="Buscar: ayudante, hermana, tiempo, asamblea, consejo…" style="width:100%;margin-bottom:10px">
+    <div id="pa-lista">${Object.entries(SEC_PAUTAS).map(([k, [nom, col]]) => {
+      const L = P.items.filter(i => i.sec === k); if (!L.length) return "";
+      return `<div class="pa-grupo"><div class="sec ${col}">${nom}</div>${L.map(i => `<details class="pa-item"><summary><span class="pa-n">párr. ${esc(i.p)}</span> ${esc(i.t)}</summary><ul>${i.x.map(l => `<li>${esc(l)}</li>`).join("")}</ul></details>`).join("")}</div>`;
+    }).join("")}</div>
+    <div class="muted" id="pa-nada" style="display:none;padding:8px 0">No hay pautas con esas palabras. Búscalo en el documento oficial.</div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">Versión ${esc(P.version)} · revisado el ${esc(P.revisado)}. Si sale una versión nueva del S-38, hay que actualizar este resumen.</p>
+  </div>`;
+}
+function enlazarPautas() {
+  const q = $("#pa-q"); if (!q) return;
+  const sinTilde = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  q.oninput = () => {
+    const t = sinTilde(q.value.trim()); let hay = 0;
+    document.querySelectorAll(".pa-grupo").forEach(g => {
+      let n = 0;
+      g.querySelectorAll(".pa-item").forEach(d => { const ok = !t || sinTilde(d.textContent).includes(t); d.style.display = ok ? "" : "none"; d.open = !!t && ok; if (ok) n++; });
+      g.style.display = n ? "" : "none"; hay += n;
+    });
+    $("#pa-nada").style.display = hay ? "none" : "";
+  };
+}
+
 /* Ajustes */
 V.ajustes = () => {
   const a = S.ajustes;
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Ajustes</h2><p>Datos de la congregación, respaldo y archivo cifrado para GitHub.</p></div></div>
-  <div class="card" style="max-width:720px;display:grid;gap:4px">
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Ajustes</h2><p>Datos de la congregación, respaldo y archivo cifrado para GitHub.</p></div><div class="spacer"></div>${botonAdmin()}</div>
+  ${admin ? "" : `<div class="aviso" style="max-width:720px;margin-bottom:10px">Los datos de la congregación solo los cambia el administrador.</div>`}
+  <fieldset class="bloque card" style="max-width:720px;display:grid;gap:4px" ${admin ? "" : "disabled"}>
     <div class="row"><div class="campo" style="flex:2"><label>Nombre de la congregación</label><input type="text" id="aj-c" value="${esc(S.congregacion)}"></div>
     <div class="campo" style="flex:1"><label>Hora de inicio</label><input type="time" id="aj-h" value="${a.hora}"></div>
     <div class="campo" style="flex:1"><label>Día de la reunión</label><input type="text" id="aj-d" value="${esc(a.diaReunion)}" placeholder="ej. jueves"></div></div>
@@ -520,16 +592,20 @@ V.ajustes = () => {
     <label style="display:flex;gap:8px;margin:4px 0"><input type="checkbox" id="aj-pp" ${a.preferir.perlas === "siervo" ? "checked" : ""}> Preferir siervos ministeriales en “Busquemos perlas escondidas”</label>
     <label style="display:flex;gap:8px;margin:4px 0 12px"><input type="checkbox" id="aj-pc" ${a.preferir.consejero === "siervo" ? "checked" : ""}> Preferir siervos ministeriales como consejero de la sala auxiliar</label>
     <div><button class="btn prim" id="aj-ok">Guardar ajustes</button></div>
-  </div>
+  </fieldset>
   <h3 style="margin:26px 0 10px">Compartir los cambios con los demás superintendentes</h3>
   <div class="card" style="max-width:720px">
     <p style="margin-top:0">Lo que cambias se guarda <b>solo en este dispositivo</b>. Para que todos vean lo mismo, descarga el archivo cifrado y súbelo a GitHub reemplazando <code>data/congregacion.enc.json</code>. Los nombres van protegidos con la clave.</p>
     <div class="row"><button class="btn prim" id="aj-enc">⬇ Descargar archivo cifrado</button><button class="btn" id="aj-json">⬇ Respaldo sin cifrar</button>
-    <label class="btn">⬆ Cargar respaldo<input type="file" id="aj-imp" accept=".json" hidden></label><button class="btn" id="aj-rel">↻ Traer la versión de GitHub</button></div>
+    ${admin ? `<label class="btn">⬆ Cargar respaldo<input type="file" id="aj-imp" accept=".json" hidden></label>` : ""}<button class="btn" id="aj-rel">↻ Traer la versión de GitHub</button></div>
   </div>
+  ${pautasHTML()}
   <h3 style="margin:26px 0 10px">Sesión</h3>
-  <div class="card" style="max-width:720px"><div class="row"><button class="btn" id="aj-salir">Cerrar sesión en este dispositivo</button></div></div>`;
+  <div class="card" style="max-width:720px"><div class="row">${instalada() ? "" : `<button class="btn instalar">📲 Instalar en el celular</button>`}<button class="btn" id="aj-salir">Cerrar sesión en este dispositivo</button></div></div>`;
+  enlazarPautas();
+  enlazarAdmin();
   $("#aj-ok").onclick = () => {
+    if (!admin) return pedirAdmin();
     S.congregacion = $("#aj-c").value.trim() || "Congregación Pradera";
     Object.assign(a, { hora: $("#aj-h").value || "18:30", diaReunion: $("#aj-d").value.trim(), presOracion: $("#aj-po").checked, salaAux: $("#aj-sa").checked });
     a.preferir = { perlas: $("#aj-pp").checked ? "siervo" : "", consejero: $("#aj-pc").checked ? "siervo" : "" };
@@ -542,7 +618,7 @@ V.ajustes = () => {
     bajar(await cifrar(S, c), "congregacion.enc.json"); toast("Archivo cifrado descargado");
   };
   $("#aj-json").onclick = () => { if (confirm("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.")) bajar(S, "respaldo-escuela-pradera.json"); };
-  $("#aj-imp").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o.hermanos) throw 0; S = normalizar(o); guardar(); render(); toast("Respaldo cargado"); } catch { alert("Ese archivo no es un respaldo válido."); } };
+  if (admin) $("#aj-imp").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o.hermanos) throw 0; S = normalizar(o); guardar(); render(); toast("Respaldo cargado"); } catch { alert("Ese archivo no es un respaldo válido."); } };
   $("#aj-rel").onclick = async () => {
     if (!confirm("Se reemplazará lo que hay en este dispositivo por la versión publicada en GitHub. ¿Continuar?")) return;
     const c = prompt("Clave:"); if (!c) return;
@@ -580,4 +656,24 @@ async function entrar(e) {
 $("#lockForm").onsubmit = entrar;
 if (localStorage.getItem(LS_REC) && localStorage.getItem(LS)) { S = normalizar(JSON.parse(localStorage.getItem(LS))); iniciar(); }
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- Instalar en el celular ---------- */
+let avisoInstalar = null;
+const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); avisoInstalar = e; });
+window.addEventListener("appinstalled", () => { document.querySelectorAll(".instalar").forEach(b => b.remove()); toast("App instalada"); });
+document.addEventListener("click", async e => {
+  if (!e.target.closest(".instalar")) return;
+  e.preventDefault();
+  if (avisoInstalar) { avisoInstalar.prompt(); await avisoInstalar.userChoice; avisoInstalar = null; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const d = $("#dlg");
+  d.innerHTML = `<header><h3>Instalar en el celular</h3></header><div class="cuerpo">${ios
+    ? `<ol style="margin:0;padding-left:20px;line-height:1.7"><li>Abre este enlace en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Agregar a pantalla de inicio</b> y luego <b>Agregar</b>.</li></ol>`
+    : `<ol style="margin:0;padding-left:20px;line-height:1.7"><li>Abre este enlace en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> (arriba a la derecha).</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li></ol>`}
+    <p class="muted" style="margin-bottom:0">Quedará un ícono en tu pantalla de inicio y la app se abrirá como cualquier otra, también sin internet.</p></div>
+    <footer><button class="btn prim" id="instOk">Entendido</button></footer>`;
+  d.showModal(); $("#instOk").onclick = () => d.close();
+});
+if (instalada()) document.querySelectorAll(".instalar").forEach(b => b.remove());
 })();
