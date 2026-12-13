@@ -156,3 +156,16 @@ test("las semanas cargadas a mano heredan la lección (th) de la Guía leída de
   assert.equal(w.partes[0].leccion, 11);
   assert.equal(w.partes[1].leccion, undefined);
 });
+
+test("variedad: ningún anciano repite un rol hasta que todos los que pueden lo hayan hecho (se da la vuelta)", () => {
+  const ctx = nuevoContexto(3);
+  for (const m of ["2027-01", "2027-02"]) Motor.generarMes(ctx, m);
+  const R = conteo(ctx);
+  // perlas y consejero prefieren siervos; el lector solo usa ancianos de respaldo
+  const grupo = { perlas: "siervo", consejero: "siervo" };
+  for (const rol of ["presidente", "conductor", "tesoros", "perlas", "vida", "consejero", "lector"]) {
+    const pueden = ctx.hermanos.filter(h => h.activo && h.caps[rol] && (grupo[rol] ? h.nom === grupo[rol] : true) && !(rol === "lector" && h.nom === "anciano"));
+    const v = pueden.map(p => (R[p.id] || {})[rol] || 0);
+    assert.ok(Math.max(...v) - Math.min(...v) <= 1, `${rol}: ${v.join(",")}`);
+  }
+});
