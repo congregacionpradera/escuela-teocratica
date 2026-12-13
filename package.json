@@ -1,0 +1,13 @@
+{
+  "name": "escuela-teocratica-pradera",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Asignaciones de la reunión Vida y Ministerio Cristianos con rotación equitativa por roles.",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check app.js && node --check js/motor.js && node --check tools/actualizar-programa.mjs",
+    "programa": "node tools/actualizar-programa.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

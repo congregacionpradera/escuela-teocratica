@@ -1,0 +1,5 @@
+node_modules/
+*.sql.local
+carga.sql
+respaldo*.json
+.DS_Store

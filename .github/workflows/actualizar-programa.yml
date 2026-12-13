@@ -18,6 +18,8 @@ jobs:
           node-version: 20
       - name: Leer la Guía de actividades
         run: node tools/actualizar-programa.mjs
+      - name: Probar que el programa nuevo cumple las reglas
+        run: npm test
       - name: Guardar si hay semanas nuevas
         run: |
           if [ -n "$(git status --porcelain data/programa-auto.js)" ]; then
