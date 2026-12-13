@@ -667,6 +667,10 @@ function normalizar(o) {
     o.hermanos.forEach(h => { if (h.nom === "anciano") { h.caps.lector = true; delete h.caps.lectura; delete h.caps.discurso; } });
     o.migraciones.ancianosLector = true;
   }
+  if (!o.migraciones.uweSinLector) {   // Uwe Bunk no lee (la vista no le alcanza)
+    o.hermanos.forEach(h => { if (/^uwe bunk$/i.test(h.nombre.trim())) { delete h.caps.lector; delete h.caps.lectura; } });
+    o.migraciones.uweSinLector = true;
+  }
   return o;
 }
 function iniciar() {
