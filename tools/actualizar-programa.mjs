@@ -6,6 +6,8 @@ import { writeFileSync, readFileSync, existsSync } from "node:fs";
 const BASE = "https://www.jw.org";
 const INDICE = "/es/biblioteca/guia-actividades-reunion-testigos-jehova/";
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+// La congregación empieza a usar la app con el programa de enero de 2027.
+const DESDE = "2027-01-04";
 const UA = { "User-Agent": "Mozilla/5.0 (escuela-teocratica; programa de la congregación)", "Accept-Language": "es" };
 
 export const texto = h => h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
@@ -15,11 +17,13 @@ export const texto = h => h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").repl
 // "1-a-7-de-marzo-de-2027" o "29-de-marzo-a-4-de-abril-de-2027" -> "2027-03-01"
 export function fechaDeEnlace(url) {
   const s = decodeURIComponent(url).toLowerCase();
-  let m = s.match(/(\d{1,2})-de-([a-z]+)-a-\d{1,2}-de-[a-z]+-de-(\d{4})/) || s.match(/(\d{1,2})-a-\d{1,2}-de-([a-z]+)-de-(\d{4})/);
+  // Semana que cruza el año: "28-de-diciembre-de-2026-a-3-de-enero-de-2027"
+  let m = s.match(/(?:^|[/-])(\d{1,2})-de-([a-z]+)-de-(\d{4})-a-\d{1,2}-de-[a-z]+-de-\d{4}/)
+    || s.match(/(?:^|[/-])(\d{1,2})-de-([a-z]+)-a-\d{1,2}-de-[a-z]+-de-(\d{4})/)
+    || s.match(/(?:^|[/-])(\d{1,2})-a-\d{1,2}-de-([a-z]+)-de-(\d{4})/);
   if (!m) return null;
   const mes = MESES.indexOf(m[2]); if (mes < 0) return null;
-  let anio = +m[3];
-  if (/-de-diciembre-a-\d+-de-enero-/.test(s)) anio -= 1; // semana que cruza el año
+  const anio = +m[3];
   return `${anio}-${String(mes + 1).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`;
 }
 
@@ -117,6 +121,11 @@ async function principal() {
       if (w.fecha && w.partes.length) { semanas.push(w); anterior = w.fecha; }
     }
   }
+  // Solo semanas desde la actual (y nunca antes de DESDE)
+  const lunes = new Date(); lunes.setUTCDate(lunes.getUTCDate() - ((lunes.getUTCDay() + 6) % 7));
+  const minimo = [DESDE, lunes.toISOString().slice(0, 10)].sort()[1];
+  const finales = semanas.filter(w => w.fecha >= minimo);
+  semanas.length = 0; semanas.push(...finales);
   semanas.sort((a, b) => a.fecha.localeCompare(b.fecha));
   const salida = "// Generado automáticamente desde la Guía de actividades (jw.org). No editar a mano.\n" +
     `// Última revisión: ${hoy}\nwindow.PROGRAMA_AUTO = ${JSON.stringify(semanas, null, 1)};\n`;
