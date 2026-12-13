@@ -107,11 +107,13 @@
   }
 
   /* ---------- Rotación equitativa por roles ----------
+     Regla estricta: nadie repite un rol (presidir, conducir, Tesoros…) mientras otro que puede hacerlo
+     lleve menos veces ese rol. Solo cuando todos lo hicieron se "da la vuelta" y se empieza de nuevo.
      Cada parte rota entre todos los que pueden hacerla. Quien no hace un rol simplemente tiene menos partes:
      no se le compensa con partes de otro tipo. El total del grupo solo desempata, con poco peso. */
   const cuenta = (hist, id, tipo) => ((hist.H[id] || {}).rt || {})[tipo] || 0;
   const promedioTipo = (lista, tipo, hist) => lista.length ? lista.reduce((t, p) => t + cuenta(hist, p.id, tipo), 0) / lista.length : 0;
-  const PESOS = { rol: 10, total: 1.2, variedadRol: 0.4, descanso: 0.3, azar: 0.8, preferencia: 3, varonEnDemo: -25, lectorSiervo: 6, lectorAnciano: -30, parRepetido: 6 };
+  const PESOS = { rol: 100, total: 1.2, variedadRol: 0.4, descanso: 0.3, azar: 0.8, preferencia: 120, varonEnDemo: -1000, lectorSiervo: 6, lectorAnciano: -1000, parRepetido: 6 };
 
   function puntaje(p, tipo, fecha, hist, pref, promTipo = 0, rand = Math.random) {
     const h = hist.H[p.id];
