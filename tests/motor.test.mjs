@@ -147,3 +147,12 @@ test("con la misma semilla el resultado es idéntico (reproducible)", () => {
   const a = generarTodo(nuevoContexto(7)), b = generarTodo(nuevoContexto(7));
   assert.deepEqual(a.asignaciones, b.asignaciones);
 });
+
+test("las semanas cargadas a mano heredan la lección (th) de la Guía leída de jw.org", () => {
+  const auto = [{ id: "2027-01-04", fecha: "2027-01-04", partes: [{ n: 3, tipo: "lectura", leccion: 11 }] }];
+  const base = [{ id: "2027-01-04", fecha: "2027-01-04", titulo: "a mano", partes: [{ n: 3, tipo: "lectura" }, { n: 4, tipo: "demo" }] }];
+  const [w] = Motor.combinarSemanas(auto, base, {});
+  assert.equal(w.titulo, "a mano");
+  assert.equal(w.partes[0].leccion, 11);
+  assert.equal(w.partes[1].leccion, undefined);
+});
