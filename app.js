@@ -95,6 +95,8 @@ async function cifrar(obj, clave) {
 /* ---------- Semanas ---------- */
 function semanas() {
   const m = new Map();
+  // Semanas leídas automáticamente de jw.org; las cargadas a mano (PROGRAMA_BASE) tienen prioridad.
+  (window.PROGRAMA_AUTO || []).forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
   (window.PROGRAMA_BASE || []).forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
   Object.entries(S.semanas || {}).forEach(([id, w]) => m.set(id, Object.assign(m.get(id) || {}, w)));
   return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -269,15 +271,13 @@ V.programa = () => {
   <div class="titulo-vista"><div><h2>Programa y asignaciones</h2><p>Propón el mes con un toque y ajusta lo que quieras. 🔒 fija una asignación para que no cambie.</p></div>
     <div class="spacer"></div>${selectorMes()}
     <button class="btn oro" id="gen">Proponer asignaciones</button>
-    <button class="btn" id="regen" title="Vuelve a calcular todo lo que no esté fijado">↻ Rehacer el mes</button>
-    <button class="btn" id="nuevaSem">+ Semana</button></div>
+    <button class="btn" id="regen" title="Vuelve a calcular todo lo que no esté fijado">↻ Rehacer el mes</button></div>
   <div id="avisos"></div><div id="sems"></div>`;
   enlazarMes();
   const cont = $("#sems");
   semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w)));
   $("#gen").onclick = () => { mostrarAvisos(generarMes(mesSel, false)); refrescar(); toast("Asignaciones propuestas"); };
   $("#regen").onclick = () => { if (confirm("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
-  $("#nuevaSem").onclick = () => editarSemana(null);
   function refrescar() { cont.innerHTML = ""; semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w))); }
 };
 function mostrarAvisos(av) { const d = $("#avisos"); if (d) d.innerHTML = av.length ? `<div class="aviso" style="margin-bottom:14px">${av.map(esc).join("<br>")}</div>` : ""; }
