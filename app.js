@@ -147,10 +147,10 @@ function puede(p, cap, w) {
 function historial(antesDe) {
   const H = {}; const pares = new Set();
   const reg = (id, tipo, fecha) => {
-    if (!id) return; const h = H[id] || (H[id] = { ult: null, porTipo: {}, total: 0, rec: 0 });
+    if (!id) return; const h = H[id] || (H[id] = { ult: null, porTipo: {}, total: 0, rec: 0, rt: {} });
     if (!h.ult || fecha > h.ult) h.ult = fecha;
     if (!h.porTipo[tipo] || fecha > h.porTipo[tipo]) h.porTipo[tipo] = fecha;
-    h.total++; if (semanasEntre(fecha, antesDe) <= 26) h.rec++;
+    h.total++; if (semanasEntre(fecha, antesDe) <= 26) { h.rec++; h.rt[tipo] = (h.rt[tipo] || 0) + 1; }
   };
   for (const w of semanas()) {
     if (w.fecha >= antesDe) continue;
@@ -170,18 +170,23 @@ function historial(antesDe) {
   return { H, pares, prom };
 }
 const grupoDe = p => p.nom === "publicador" ? (p.sexo === "H" ? "varon" : "hermana") : p.nom;
-// Reparto equitativo: lo primero es que cada hermano tenga tantas asignaciones como el promedio de su grupo.
-// Cada asignación de más o de menos pesa 10 puntos; la variedad (que no repita la misma parte) solo desempata.
-function puntaje(p, tipo, fecha, hist, pref) {
+// Reparto equitativo por roles: cada parte (presidir, Tesoros, perlas, lectura, conducir...) rota entre
+// todos los que pueden hacerla, para que cada uno la haga más o menos las mismas veces.
+// Quien no hace un rol (por ejemplo, alguien que no preside) simplemente tiene menos partes al final:
+// no se le compensa con más partes de otro tipo. El total del grupo solo desempata, con poco peso.
+const cuenta = (hist, id, tipo) => ((hist.H[id] || {}).rt || {})[tipo] || 0;
+function puntaje(p, tipo, fecha, hist, pref, promTipo = 0) {
   const h = hist.H[p.id];
   const gapAll = h && h.ult ? Math.min(12, semanasEntre(h.ult, fecha)) : 12;
   const gapTipo = h && h.porTipo[tipo] ? Math.min(16, semanasEntre(h.porTipo[tipo], fecha)) : 16;
-  const deficit = (hist.prom[grupoDe(p)] || 0) - (h ? h.rec : 0);   // positivo = lleva menos que su grupo
-  let s = deficit * 10 + gapTipo * 0.4 + gapAll * 0.25 + Math.random() * 0.8;
+  const defTipo = promTipo - cuenta(hist, p.id, tipo);                       // positivo = ha hecho menos este rol
+  const defTotal = (hist.prom[grupoDe(p)] || 0) - (h ? h.rec : 0);
+  let s = defTipo * 10 + defTotal * 1.2 + gapTipo * 0.4 + gapAll * 0.3 + Math.random() * 0.8;
   if (pref && p.nom === pref) s += 3;
   if (tipo === "demo" && p.sexo === "H") s -= 25;          // los varones se reservan para lectura y discursos
   return s;
 }
+const promedioTipo = (lista, tipo, hist) => lista.length ? lista.reduce((t, p) => t + cuenta(hist, p.id, tipo), 0) / lista.length : 0;
 
 function generarSemana(w, soloVacias = true) {
   const A = (S.asignaciones[w.id] = S.asignaciones[w.id] || {});
@@ -210,7 +215,9 @@ function generarSemana(w, soloVacias = true) {
     if (!libres.length) { libres = cand; if (cand.length) avisos.push(`${w.titulo}: se repitió a alguien en “${c.lbl}”.`); }
     if (!libres.length) { avisos.push(`${w.titulo}: nadie disponible para “${c.lbl}”.`); continue; }
     const pref = S.ajustes.preferir[tipo];
-    libres.sort((a, b) => puntaje(b, tipo, w.fecha, hist, pref) - puntaje(a, tipo, w.fecha, hist, pref));
+    const pt = promedioTipo(cand, tipo, hist);
+    const sc = new Map(libres.map(p => [p.id, puntaje(p, tipo, w.fecha, hist, pref, pt)]));
+    libres.sort((a, b) => sc.get(b.id) - sc.get(a.id));
     const elegido = libres[0];
     const reg = { p: elegido.id };
     usar(elegido.id);
@@ -218,10 +225,9 @@ function generarSemana(w, soloVacias = true) {
       let ay = S.hermanos.filter(p => p.id !== elegido.id && puede(p, "ayudante", w) &&
         (p.sexo === elegido.sexo || (c.familia && p.familia && p.familia === elegido.familia)));
       let ayl = ay.filter(p => !usados.has(p.id)); if (!ayl.length) ayl = ay;
-      ayl.sort((a, b) => {
-        const pa = hist.pares.has([elegido.id, a.id].sort().join("|")) ? 6 : 0, pb = hist.pares.has([elegido.id, b.id].sort().join("|")) ? 6 : 0;
-        return (puntaje(b, "ayudante", w.fecha, hist) - pb) - (puntaje(a, "ayudante", w.fecha, hist) - pa);
-      });
+      const pa = promedioTipo(ay, "ayudante", hist);
+      const sa = new Map(ayl.map(p => [p.id, puntaje(p, "ayudante", w.fecha, hist, "", pa) - (hist.pares.has([elegido.id, p.id].sort().join("|")) ? 6 : 0)]));
+      ayl.sort((a, b) => sa.get(b.id) - sa.get(a.id));
       if (ayl[0]) { reg.a = ayl[0].id; usar(ayl[0].id); }
     }
     A[c.k] = reg;
