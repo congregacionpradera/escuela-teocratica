@@ -41,3 +41,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/esquema.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/permisos-local.sql
           psql -v ON_ERROR_STOP=1 -f supabase/pruebas.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Conexión de la app con la base de datos (inicio de sesión, guardado por diferencias, roles, registro)
+        run: node --test tests/nube.test.mjs

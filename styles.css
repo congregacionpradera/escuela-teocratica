@@ -171,3 +171,10 @@ fieldset.bloque.card{border:1px solid var(--linea);padding:16px}
 fieldset.bloque[disabled]{opacity:.62}
 .btn.adm.on{background:#fff4d6;border-color:#d7b25b;color:#6b4e00;font-weight:600}
 .enlace-instalar{display:block;margin:12px auto 0;background:none;border:0;color:#2f4f86;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+
+/* Nube */
+.estado-nube{margin-left:8px;font-size:11px;letter-spacing:0;text-transform:none;opacity:.9}
+.estado-nube.ok{color:#9fe3b0}.estado-nube.guardando{color:#ffd37a}.estado-nube.error{color:#ff9d9d}
+#correo{width:100%;margin:16px 0 0;text-align:center;font-size:17px}
+body.solo-lectura #gen,body.solo-lectura #regen{display:none}
+body.solo-lectura select[data-k],body.solo-lectura .asig button.lk,body.solo-lectura .tsem{pointer-events:none;opacity:.85}
