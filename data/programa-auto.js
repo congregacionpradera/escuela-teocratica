@@ -33,6 +33,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 11,
     "ref": "Eze 12:17-28"
    },
    {
@@ -109,6 +110,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 2,
     "ref": "Eze 14:12-23"
    },
    {
@@ -134,6 +136,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Expliquemos nuestras creencias",
     "min": 5,
+    "leccion": 4,
     "familia": true,
     "amb": "Escenificación"
    },
@@ -187,6 +190,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 16:53-63"
    },
    {
@@ -212,6 +216,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "discurso_est",
     "titulo": "Expliquemos nuestras creencias",
     "min": 5,
+    "leccion": 3,
     "amb": "Discurso: ijwbq artículo 195"
    },
    {
@@ -264,6 +269,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 10,
     "ref": "Eze 18:1-13"
    },
    {
@@ -345,6 +351,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 11,
     "ref": "Eze 20:1-10"
    },
    {
@@ -368,7 +375,8 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "discurso_est",
     "titulo": "Discurso",
-    "min": 5
+    "min": 5,
+    "leccion": 18
    },
    {
     "n": 7,
@@ -420,6 +428,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 22:1-12"
    },
    {
@@ -445,6 +454,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Expliquemos nuestras creencias",
     "min": 5,
+    "leccion": 12,
     "familia": true,
     "amb": "Escenificación"
    },
@@ -498,6 +508,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 2,
     "ref": "Eze 23:36-45"
    },
    {
@@ -522,7 +533,8 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "discurso_est",
     "titulo": "Discurso",
-    "min": 5
+    "min": 5,
+    "leccion": 9
    },
    {
     "n": 7,
@@ -574,6 +586,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 25:1-11"
    },
    {
@@ -663,6 +676,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 28:11-19"
    },
    {
@@ -750,6 +764,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 2,
     "ref": "Eze 30:1-12"
    },
    {
@@ -776,6 +791,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Expliquemos nuestras creencias",
     "min": 5,
+    "leccion": 7,
     "familia": true,
     "amb": "Escenificación"
    },
@@ -836,6 +852,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 2,
     "ref": "Eze 32:1-10"
    },
    {
@@ -930,6 +947,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 33:1-9"
    },
    {
@@ -1007,6 +1025,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 34:1-10"
    },
    {
@@ -1088,6 +1107,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 2,
     "ref": "Eze 36:1-11"
    },
    {
@@ -1112,7 +1132,8 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "discurso_est",
     "titulo": "Discurso",
-    "min": 5
+    "min": 5,
+    "leccion": 20
    },
    {
     "n": 7,
@@ -1164,6 +1185,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 2,
     "ref": "Eze 37:1-10"
    },
    {
@@ -1190,6 +1212,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "discurso_est",
     "titulo": "Expliquemos nuestras creencias",
     "min": 5,
+    "leccion": 13,
     "amb": "Discurso: ijwbv artículo 32"
    },
    {
@@ -1242,6 +1265,7 @@ window.PROGRAMA_AUTO = [
     "tipo": "lectura",
     "titulo": "Lectura de la Biblia",
     "min": 4,
+    "leccion": 5,
     "ref": "Eze 38:1-12"
    },
    {
