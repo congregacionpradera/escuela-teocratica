@@ -289,7 +289,7 @@ function tarjetaSemana(w) {
   const hist = historial(w.fecha);
   let html = `<div class="semana-cab"><h3>${esc(w.titulo)}</h3><span class="lect">${esc(w.lecturaSemanal || "")}</span><div class="spacer"></div>
     <select class="tsem">${Object.entries(TIPO_SEMANA).map(([k, v]) => `<option value="${k}" ${w.tipoSemana === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-    <button class="btn peq edsem">Editar partes</button></div><div class="semana-cuerpo">`;
+    ${admin ? `<button class="btn peq edsem">Editar partes</button>` : ""}</div><div class="semana-cuerpo">`;
   if (!hayReunion(w)) html += `<div class="sin-reunion">No hay reunión de entre semana esta semana.</div>`;
   let secAct = "";
   const grupos = []; // agrupar por parte para mostrar sala principal y auxiliar en la misma fila
@@ -311,7 +311,7 @@ function tarjetaSemana(w) {
   if (w.tipoSemana === "visita") html += `<div class="sin-reunion">Visita del superintendente de circuito: el estudio bíblico se reemplaza por su discurso de servicio y no hay sala auxiliar.</div>`;
   el.innerHTML = html + "</div>";
   el.querySelector(".tsem").onchange = e => { S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: e.target.value }); guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id))); };
-  el.querySelector(".edsem").onclick = () => editarSemana(w);
+  const ed = el.querySelector(".edsem"); if (ed) ed.onclick = () => admin ? editarSemana(w) : pedirAdmin();
   el.querySelectorAll("select[data-k]").forEach(s => s.onchange = () => {
     const k = s.dataset.k, ay = s.dataset.ay === "1";
     const AA = (S.asignaciones[w.id] = S.asignaciones[w.id] || {});
