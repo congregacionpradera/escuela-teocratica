@@ -157,20 +157,29 @@ function historial(antesDe) {
     const A = (S.asignaciones || {})[w.id]; if (!A) continue;
     for (const c of casillas(w)) {
       const a = A[c.k]; if (!a) continue;
+      if (c.cap === "=presidente") continue;   // oración inicial y partes del presidente: ya cuentan en "presidente"
       const tipo = c.cap.replace("=", "");
       reg(a.p, tipo, w.fecha);
       if (a.a) { reg(a.a, "ayudante", w.fecha); pares.add([a.p, a.a].sort().join("|")); }
     }
   }
-  return { H, pares };
+  // Promedio de asignaciones (últimas 26 semanas) por grupo: ancianos, siervos, varones y hermanas
+  const prom = {}, n = {};
+  for (const p of S.hermanos) { if (!p.activo) continue; const g = grupoDe(p); prom[g] = (prom[g] || 0) + ((H[p.id] || {}).rec || 0); n[g] = (n[g] || 0) + 1; }
+  for (const g in prom) prom[g] /= n[g];
+  return { H, pares, prom };
 }
+const grupoDe = p => p.nom === "publicador" ? (p.sexo === "H" ? "varon" : "hermana") : p.nom;
+// Reparto equitativo: lo primero es que cada hermano tenga tantas asignaciones como el promedio de su grupo.
+// Cada asignación de más o de menos pesa 10 puntos; la variedad (que no repita la misma parte) solo desempata.
 function puntaje(p, tipo, fecha, hist, pref) {
   const h = hist.H[p.id];
   const gapAll = h && h.ult ? Math.min(12, semanasEntre(h.ult, fecha)) : 12;
   const gapTipo = h && h.porTipo[tipo] ? Math.min(16, semanasEntre(h.porTipo[tipo], fecha)) : 16;
-  let s = gapAll + gapTipo * 1.5 - (h ? h.rec : 0) * 0.6 + Math.random() * 2;
-  if (pref && p.nom === pref) s += 6;
-  if (tipo === "demo" && p.sexo === "H") s -= 7;           // los varones se reservan para lectura y discursos
+  const deficit = (hist.prom[grupoDe(p)] || 0) - (h ? h.rec : 0);   // positivo = lleva menos que su grupo
+  let s = deficit * 10 + gapTipo * 0.4 + gapAll * 0.25 + Math.random() * 0.8;
+  if (pref && p.nom === pref) s += 3;
+  if (tipo === "demo" && p.sexo === "H") s -= 25;          // los varones se reservan para lectura y discursos
   return s;
 }
 
@@ -210,7 +219,7 @@ function generarSemana(w, soloVacias = true) {
         (p.sexo === elegido.sexo || (c.familia && p.familia && p.familia === elegido.familia)));
       let ayl = ay.filter(p => !usados.has(p.id)); if (!ayl.length) ayl = ay;
       ayl.sort((a, b) => {
-        const pa = hist.pares.has([elegido.id, a.id].sort().join("|")) ? 8 : 0, pb = hist.pares.has([elegido.id, b.id].sort().join("|")) ? 8 : 0;
+        const pa = hist.pares.has([elegido.id, a.id].sort().join("|")) ? 6 : 0, pb = hist.pares.has([elegido.id, b.id].sort().join("|")) ? 6 : 0;
         return (puntaje(b, "ayudante", w.fecha, hist) - pb) - (puntaje(a, "ayudante", w.fecha, hist) - pa);
       });
       if (ayl[0]) { reg.a = ayl[0].id; usar(ayl[0].id); }
@@ -532,19 +541,32 @@ const filaAus = a => `<div class="row fa" style="margin-bottom:6px"><input type=
 
 /* Historial */
 V.historial = () => {
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Historial</h2><p>Cuántas partes ha tenido cada uno y cuándo fue la última. Sirve para revisar que la rotación sea pareja.</p></div>
-  <div class="spacer"></div><select id="fg"><option value="">Todos</option><option value="anciano">Ancianos</option><option value="siervo">Siervos ministeriales</option><option value="varon">Varones</option><option value="hermana">Hermanas</option></select></div><div id="tab"></div>`;
-  const dibujar = fg => {
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Historial</h2><p>Cuántas asignaciones ha tenido cada uno. La app reparte para que, dentro de cada grupo, todos tengan más o menos la misma cantidad.</p></div>
+  <div class="spacer"></div><select id="fp"><option value="13">Últimos 3 meses</option><option value="26">Últimos 6 meses</option><option value="0">Todo</option></select>
+  <select id="fg"><option value="">Todos</option><option value="anciano">Ancianos</option><option value="siervo">Siervos ministeriales</option><option value="varon">Varones</option><option value="hermana">Hermanas</option></select></div><div id="resumen"></div><div id="tab"></div>`;
+  const NG = { anciano: "Ancianos", siervo: "Siervos ministeriales", varon: "Varones", hermana: "Hermanas" };
+  const dibujar = () => {
+    const fg = $("#fg").value, sem = +$("#fp").value;
+    // Hasta la última semana que ya tiene asignaciones; el periodo cuenta hacia atrás desde ahí
+    const conAsig = semanas().filter(w => S.asignaciones[w.id] && Object.keys(S.asignaciones[w.id]).length);
+    const fin = conAsig.length ? conAsig[conAsig.length - 1].fecha : "";
     const reg = {};
-    for (const w of semanas()) { const A = S.asignaciones[w.id]; if (!A) continue;
-      for (const c of casillas(w)) { const a = A[c.k]; if (!a) continue;
+    for (const w of conAsig) {
+      if (sem && semanasEntre(w.fecha, fin) >= sem) continue;
+      const A = S.asignaciones[w.id];
+      for (const c of casillas(w)) { const a = A[c.k]; if (!a || c.cap === "=presidente") continue;
         const add = (id, que) => { if (!id) return; const r = reg[id] || (reg[id] = { n: 0, ult: "", que: "" }); r.n++; if (w.fecha >= r.ult) { r.ult = w.fecha; r.que = que; } };
         add(a.p, c.lbl.replace(/^\d+\.\s*/, "")); add(a.a, "Ayudante: " + (c.parte ? c.parte.titulo : "")); } }
-    const L = S.hermanos.filter(p => p.activo).filter(p => !fg || (fg === "varon" ? p.nom === "publicador" && p.sexo === "H" : fg === "hermana" ? p.sexo === "M" : p.nom === fg))
+    const activos = S.hermanos.filter(p => p.activo);
+    const res = Object.keys(NG).map(g => { const v = activos.filter(p => grupoDe(p) === g).map(p => (reg[p.id] || {}).n || 0); if (!v.length) return "";
+      const mn = Math.min(...v), mx = Math.max(...v), pr = v.reduce((x, y) => x + y, 0) / v.length;
+      return `<div class="card" style="padding:10px 14px"><b>${NG[g]}</b><div class="muted" style="font-size:13px">Promedio ${pr.toFixed(1)} · mínimo ${mn} · máximo ${mx}</div></div>`; }).join("");
+    $("#resumen").innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px">${res}</div>`;
+    const L = activos.filter(p => !fg || grupoDe(p) === fg)
       .sort((a, b) => ((reg[a.id] || {}).n || 0) - ((reg[b.id] || {}).n || 0) || a.nombre.localeCompare(b.nombre, "es"));
-    $("#tab").innerHTML = `<table class="tabla"><tr><th>Nombre</th><th>Nombramiento</th><th class="num">Partes</th><th>Última</th><th>Qué hizo</th></tr>${L.map(p => { const r = reg[p.id] || {}; return `<tr><td>${esc(p.nombre)}</td><td>${p.nom === "publicador" ? (p.sexo === "H" ? "Varón" : "Hermana") : NOMB[p.nom]}</td><td class="num">${r.n || 0}</td><td>${r.ult ? fechaD(r.ult).toLocaleDateString("es-CO", { day: "numeric", month: "short" }) : "—"}</td><td class="muted">${esc(r.que || "")}</td></tr>`; }).join("")}</table>`;
+    $("#tab").innerHTML = `<table class="tabla"><tr><th>Nombre</th><th>Nombramiento</th><th class="num">Asignaciones</th><th>Última</th><th>Qué hizo</th></tr>${L.map(p => { const r = reg[p.id] || {}; return `<tr><td>${esc(p.nombre)}</td><td>${p.nom === "publicador" ? (p.sexo === "H" ? "Varón" : "Hermana") : NOMB[p.nom]}</td><td class="num">${r.n || 0}</td><td>${r.ult ? fechaD(r.ult).toLocaleDateString("es-CO", { day: "numeric", month: "short" }) : "—"}</td><td class="muted">${esc(r.que || "")}</td></tr>`; }).join("")}</table>`;
   };
-  dibujar(""); $("#fg").onchange = e => dibujar(e.target.value);
+  dibujar(); $("#fg").onchange = dibujar; $("#fp").onchange = dibujar;
 };
 
 /* Pautas e instrucciones (resumen del S-38, ver data/pautas.js) */
