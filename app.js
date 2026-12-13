@@ -649,12 +649,13 @@ async function entrar(e) {
     S = local ? normalizar(JSON.parse(local)) : remoto;
     if (local && remoto.actualizado && (!S.actualizado || remoto.actualizado > S.actualizado) && confirm("Hay una versión más reciente en GitHub. ¿Cargarla en este dispositivo?")) S = remoto;
     guardar();
-    if ($("#recordar").checked) localStorage.setItem(LS_REC, "1");
     iniciar();
   } catch (err) { $("#lockErr").textContent = "Clave incorrecta o sin conexión."; }
 }
 $("#lockForm").onsubmit = entrar;
-if (localStorage.getItem(LS_REC) && localStorage.getItem(LS)) { S = normalizar(JSON.parse(localStorage.getItem(LS))); iniciar(); }
+// Siempre se abre en la pantalla de entrada (con la imagen); los datos guardados se conservan.
+localStorage.removeItem(LS_REC);
+setTimeout(() => { try { $("#clave").focus(); } catch {} }, 50);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- Instalar en el celular ---------- */
