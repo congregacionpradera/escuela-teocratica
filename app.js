@@ -12,6 +12,30 @@ const localStorage = (() => { try { const t = window.localStorage; t.setItem("_t
   catch { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
 let vista = "programa";
 
+/* ---------- Nube (js/datos.js + js/config.js) ---------- */
+const CFG = window.ETP_NUBE || {};
+const NUBE = CFG.activa && window.Datos ? Datos.crear({ url: CFG.url, key: CFG.key, almacen: localStorage }) : null;
+let soloLectura = false, pendiente = null, sincronizando = false;
+function estadoNube(t, tipo = "") { const e = document.getElementById("estadoNube"); if (e) { e.textContent = t; e.className = "estado-nube " + tipo; } }
+function programarSync() {
+  if (!NUBE || soloLectura) return;
+  clearTimeout(pendiente); estadoNube("Guardando…", "guardando");
+  pendiente = setTimeout(async () => {
+    pendiente = null; sincronizando = true;
+    try { await NUBE.sincronizar(S); estadoNube("☁ Guardado", "ok"); }
+    catch (e) { estadoNube("Sin guardar", "error"); toast(e.message || "No se pudo guardar"); try { await recargarDeNube(true); } catch { } }
+    finally { sincronizando = false; }
+  }, 800);
+}
+async function recargarDeNube(forzar = false) {
+  if (!NUBE || (!forzar && (pendiente || sincronizando))) return;
+  if (!forzar && document.querySelector("dialog[open]")) return;
+  const nuevo = normalizar(await NUBE.cargar(), true);
+  const firma = o => JSON.stringify([o.hermanos, o.asignaciones, o.semanas, o.ajustes]);
+  if (forzar || firma(nuevo) !== firma(S)) { S = nuevo; NUBE._fijarUltimo(S); localStorage.setItem(LS, JSON.stringify(S)); render(); }
+  estadoNube("☁ Al día", "ok");
+}
+
 /* ---------- Administrador ----------
    Cambiar nombramientos, capacidades, la lista de hermanos y los ajustes de la congregación pide la clave de administrador.
    Aquí solo se guarda su huella SHA-256, nunca la clave. Es un candado de la app: evita cambios por error,
@@ -39,7 +63,7 @@ function pedirAdmin() {
   };
 }
 function salirAdmin() { admin = false; sesion.removeItem("etp_admin"); render(); toast("Saliste del modo administrador"); }
-const botonAdmin = () => admin ? `<button class="btn adm on" id="btnAdm" title="Salir del modo administrador">🔓 Administrador · Salir</button>` : `<button class="btn adm" id="btnAdm">🔑 Administrador</button>`;
+const botonAdmin = () => NUBE ? "" : admin ? `<button class="btn adm on" id="btnAdm" title="Salir del modo administrador">🔓 Administrador · Salir</button>` : `<button class="btn adm" id="btnAdm">🔑 Administrador</button>`;
 const enlazarAdmin = () => { const b = $("#btnAdm"); if (b) b.onclick = () => admin ? salirAdmin() : pedirAdmin(); };
 let mesSel = null;
 
@@ -66,7 +90,7 @@ const AJUSTES_BASE = { hora: "18:30", presOracion: true, salaAux: true, preferir
 
 /* ---------- Utilidades ---------- */
 const toast = t => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2600); };
-const guardar = () => localStorage.setItem(LS, JSON.stringify(S));
+const guardar = () => { localStorage.setItem(LS, JSON.stringify(S)); programarSync(); };
 const fechaD = f => new Date(f + "T12:00:00");
 const semanasEntre = (a, b) => Math.round((fechaD(b) - fechaD(a)) / 6048e5);
 const per = id => S.hermanos.find(h => h.id === id);
@@ -487,12 +511,12 @@ V.ajustes = () => {
     <label style="display:flex;gap:8px;margin:4px 0 12px"><input type="checkbox" id="aj-pc" ${a.preferir.consejero === "siervo" ? "checked" : ""}> Preferir siervos ministeriales como consejero de la sala auxiliar</label>
     <div><button class="btn prim" id="aj-ok">Guardar ajustes</button></div>
   </fieldset>
-  <h3 style="margin:26px 0 10px">Compartir los cambios con los demás superintendentes</h3>
+  ${NUBE ? seccionNube() : `<h3 style="margin:26px 0 10px">Compartir los cambios con los demás superintendentes</h3>
   <div class="card" style="max-width:720px">
     <p style="margin-top:0">Lo que cambias se guarda <b>solo en este dispositivo</b>. Para que todos vean lo mismo, descarga el archivo cifrado y súbelo a GitHub reemplazando <code>data/congregacion.enc.json</code>. Los nombres van protegidos con la clave.</p>
     <div class="row"><button class="btn prim" id="aj-enc">⬇ Descargar archivo cifrado</button><button class="btn" id="aj-json">⬇ Respaldo sin cifrar</button>
     ${admin ? `<label class="btn">⬆ Cargar respaldo<input type="file" id="aj-imp" accept=".json" hidden></label>` : ""}<button class="btn" id="aj-rel">↻ Traer la versión de GitHub</button></div>
-  </div>
+  </div>`}
   ${pautasHTML()}
   <h3 style="margin:26px 0 10px">Sesión</h3>
   <div class="card" style="max-width:720px"><div class="row">${instalada() ? "" : `<button class="btn instalar">📲 Instalar en el celular</button>`}<button class="btn" id="aj-salir">Cerrar sesión en este dispositivo</button></div></div>`;
@@ -506,26 +530,56 @@ V.ajustes = () => {
     guardar(); render(); toast("Ajustes guardados");
   };
   const bajar = (obj, nombre) => { const u = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" })); const l = document.createElement("a"); l.href = u; l.download = nombre; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1e3); };
-  $("#aj-enc").onclick = async () => {
+  if (NUBE) enlazarNube();
+  if (!NUBE) $("#aj-enc").onclick = async () => {
     const c = prompt("Clave con la que se protegerá el archivo (la misma que usan para entrar, o una nueva):"); if (!c) return;
     S.actualizado = new Date().toISOString(); guardar();
     bajar(await cifrar(S, c), "congregacion.enc.json"); toast("Archivo cifrado descargado");
   };
-  $("#aj-json").onclick = () => { if (confirm("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.")) bajar(S, "respaldo-escuela-pradera.json"); };
-  if (admin) $("#aj-imp").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o.hermanos) throw 0; S = normalizar(o); guardar(); render(); toast("Respaldo cargado"); } catch { alert("Ese archivo no es un respaldo válido."); } };
-  $("#aj-rel").onclick = async () => {
+  if (!NUBE) $("#aj-json").onclick = () => { if (confirm("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.")) bajar(S, "respaldo-escuela-pradera.json"); };
+  if (admin && !NUBE) $("#aj-imp").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o.hermanos) throw 0; S = normalizar(o); guardar(); render(); toast("Respaldo cargado"); } catch { alert("Ese archivo no es un respaldo válido."); } };
+  if (!NUBE) $("#aj-rel").onclick = async () => {
     if (!confirm("Se reemplazará lo que hay en este dispositivo por la versión publicada en GitHub. ¿Continuar?")) return;
     const c = prompt("Clave:"); if (!c) return;
     try { const f = await (await fetch("data/congregacion.enc.json?t=" + Date.now())).json(); S = normalizar(await descifrar(f, c)); guardar(); render(); toast("Versión de GitHub cargada"); } catch { alert("No se pudo: revisa la clave o la conexión."); }
   };
-  $("#aj-salir").onclick = () => { if (confirm("Se borrarán los datos guardados en este dispositivo (descarga antes el archivo cifrado si hiciste cambios). ¿Cerrar sesión?")) { localStorage.removeItem(LS); localStorage.removeItem(LS_REC); location.reload(); } };
+  $("#aj-salir").onclick = () => { if (NUBE) { NUBE.cerrarSesion(); localStorage.removeItem(LS); location.reload(); return; } if (confirm("Se borrarán los datos guardados en este dispositivo (descarga antes el archivo cifrado si hiciste cambios). ¿Cerrar sesión?")) { localStorage.removeItem(LS); localStorage.removeItem(LS_REC); location.reload(); } };
 };
 
+/* ---------- Ajustes en modo nube ---------- */
+const ROLES = { admin: "Administrador", superintendente: "Superintendente", lector: "Solo lectura" };
+function seccionNube() {
+  const yo = NUBE.yo || {};
+  return `<h3 style="margin:26px 0 10px">Base de datos compartida</h3>
+  <div class="card" style="max-width:720px">
+    <p style="margin-top:0">Todo se guarda en la nube al momento y los demás superintendentes lo ven en menos de un minuto. Entraste como <b>${esc(yo.nombre || "")}</b> · ${esc(ROLES[yo.rol] || yo.rol || "")}.</p>
+    <div class="row"><button class="btn" id="aj-json">⬇ Respaldo sin cifrar</button><button class="btn" id="aj-recargar">↻ Recargar ahora</button>${admin ? `<button class="btn" id="aj-registro">Registro de cambios</button>` : ""}</div>
+    <div id="registro"></div>
+  </div>`;
+}
+function enlazarNube() {
+  const bajar = (obj, nombre) => { const u = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" })); const l = document.createElement("a"); l.href = u; l.download = nombre; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1e3); };
+  $("#aj-json").onclick = () => { if (confirm("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.")) bajar(S, "respaldo-escuela-pradera.json"); };
+  $("#aj-recargar").onclick = () => recargarDeNube(true).then(() => toast("Datos al día")).catch(e => toast(e.message));
+  const r = $("#aj-registro"); if (r) r.onclick = async () => {
+    $("#registro").innerHTML = `<p class="muted">Cargando…</p>`;
+    try {
+      const [L, U] = await Promise.all([NUBE.registro(60), NUBE.usuarios()]);
+      window.__usuarios = Object.fromEntries(U.map(u => [u.user_id, u.nombre]));
+      const quien = id => { const u = (window.__usuarios || {})[id]; return u || "—"; };
+      const que = x => x.tabla === "asignaciones" ? `${x.accion === "delete" ? "Quitó" : "Asignó"} ${esc((x.clave || "").replace("/", " · "))}${x.despues && x.despues.persona ? ": " + esc(nom(x.despues.persona)) : ""}`
+        : x.tabla === "hermanos" ? `${x.accion === "insert" ? "Agregó" : x.accion === "delete" ? "Eliminó" : "Cambió"} a ${esc(nom(x.clave) || x.clave)}` : `${esc(x.tabla)}: ${esc(x.accion)}`;
+      $("#registro").innerHTML = `<table class="tabla" style="margin-top:12px"><tr><th>Fecha</th><th>Quién</th><th>Qué</th></tr>${L.map(x => `<tr><td>${new Date(x.fecha).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td>${esc(quien(x.user_id))}</td><td>${que(x)}</td></tr>`).join("")}</table>`;
+    } catch (e) { $("#registro").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  };
+}
+
 /* ---------- Arranque ---------- */
-function normalizar(o) {
+function normalizar(o, enNube = false) {
   o.ajustes = Object.assign({}, AJUSTES_BASE, o.ajustes || {}); o.ajustes.preferir = Object.assign({}, AJUSTES_BASE.preferir, (o.ajustes || {}).preferir || {});
   o.asignaciones = o.asignaciones || {}; o.semanas = o.semanas || {}; o.congregacion = o.congregacion || "Congregación Pradera";
   o.hermanos.forEach(h => { h.caps = h.caps || {}; h.ausencias = h.ausencias || []; });
+  if (enNube) return o;
   // Cambios de reglas que se aplican una sola vez a los datos guardados (sin borrar lo que el administrador cambió)
   o.migraciones = o.migraciones || {};
   if (!o.migraciones.ancianosLector) {
@@ -547,8 +601,21 @@ function iniciar() {
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { vista = b.dataset.v; render(); });
   render();
 }
+async function entrarNube() {
+  $("#lockErr").textContent = "Verificando…";
+  try {
+    const yo = await NUBE.iniciarSesion($("#correo").value, $("#clave").value);
+    S = normalizar(await NUBE.cargar(), true); NUBE._fijarUltimo(S); localStorage.setItem(LS, JSON.stringify(S));
+    admin = yo.rol === "admin"; soloLectura = yo.rol === "lector";
+    document.body.classList.toggle("solo-lectura", soloLectura);
+    iniciar(); estadoNube("☁ Al día", "ok");
+    setInterval(() => { if (document.visibilityState === "visible") recargarDeNube().catch(() => estadoNube("Sin conexión", "error")); }, 30000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recargarDeNube().catch(() => { }); });
+  } catch (err) { $("#lockErr").textContent = err.message || "No se pudo entrar."; }
+}
 async function entrar(e) {
   e.preventDefault();
+  if (NUBE) return entrarNube();
   const c = $("#clave").value; $("#lockErr").textContent = "Verificando…";
   try {
     const f = await (await fetch("data/congregacion.enc.json", { cache: "no-cache" })).json();
@@ -561,6 +628,10 @@ async function entrar(e) {
   } catch (err) { $("#lockErr").textContent = "Clave incorrecta o sin conexión."; }
 }
 $("#lockForm").onsubmit = entrar;
+if (NUBE) {
+  const c = document.createElement("input"); c.type = "email"; c.id = "correo"; c.placeholder = "Correo"; c.autocomplete = "username"; c.required = true;
+  $("#clave").before(c); $("#clave").placeholder = "Contraseña";
+}
 // Siempre se abre en la pantalla de entrada (con la imagen); los datos guardados se conservan.
 localStorage.removeItem(LS_REC);
 setTimeout(() => { try { $("#clave").focus(); } catch {} }, 50);

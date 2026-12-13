@@ -1,0 +1,26 @@
+name: Revisar conexión con Supabase
+
+# Revisa que el proyecto real de Supabase tenga las tablas listas. Solo usa la clave publishable (pública).
+on:
+  workflow_dispatch: {}
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tablas y seguridad
+        run: |
+          URL=$(grep -o 'https://[a-z0-9]*\.supabase\.co' js/config.js)
+          KEY=$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' js/config.js)
+          ok=1
+          for t in congregaciones usuarios hermanos semanas asignaciones registro_cambios; do
+            code=$(curl -s -o /tmp/r.json -w "%{http_code}" "$URL/rest/v1/$t?select=*&limit=1" -H "apikey: $KEY")
+            body=$(head -c 200 /tmp/r.json)
+            if [ "$code" = "200" ] && [ "$body" = "[]" ]; then echo "✅ $t: existe y está protegida (sin sesión no se ve nada)";
+            elif [ "$code" = "200" ]; then echo "⚠️  $t: existe pero se ven datos sin iniciar sesión: $body"; ok=0;
+            else echo "❌ $t: $code $body"; ok=0; fi
+          done
+          code=$(curl -s -o /tmp/a.json -w "%{http_code}" "$URL/auth/v1/settings" -H "apikey: $KEY")
+          echo "Autenticación: $code $(head -c 300 /tmp/a.json)"
+          [ $ok = 1 ]
