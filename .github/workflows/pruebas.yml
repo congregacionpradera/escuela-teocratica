@@ -1,0 +1,43 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Revisar que el código no tenga errores de sintaxis
+        run: npm run check
+      - name: Reglas del S-38, rotación equitativa y lector de jw.org
+        run: npm test
+
+  base-de-datos:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: pruebas
+    steps:
+      - uses: actions/checkout@v4
+      - name: Permisos por rol, aislamiento entre congregaciones y registro de cambios
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/auth-local.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/esquema.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/permisos-local.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/pruebas.sql

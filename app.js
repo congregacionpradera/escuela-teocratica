@@ -92,156 +92,21 @@ async function cifrar(obj, clave) {
   return { v: 1, kdf: "PBKDF2-SHA256", iter, salt: b64.a(salt), iv: b64.a(iv), ct: b64big(ct) };
 }
 
-/* ---------- Semanas ---------- */
-function semanas() {
-  const m = new Map();
-  // Semanas leídas automáticamente de jw.org; las cargadas a mano (PROGRAMA_BASE) tienen prioridad.
-  (window.PROGRAMA_AUTO || []).forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
-  (window.PROGRAMA_BASE || []).forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
-  Object.entries(S.semanas || {}).forEach(([id, w]) => m.set(id, Object.assign(m.get(id) || {}, w)));
-  return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
-}
-const mesDe = w => w.fecha.slice(0, 7);
+/* ---------- Motor (js/motor.js) ----------
+   Las reglas y la rotación viven en el motor, separado de la pantalla y con pruebas automáticas.
+   Aquí solo se conecta el motor con el estado de la app. */
+const semanas = () => Motor.combinarSemanas(window.PROGRAMA_AUTO || [], window.PROGRAMA_BASE || [], S.semanas);
+const mesDe = Motor.mesDe;
 const nombreMes = k => { const [y, mo] = k.split("-"); return MESES[+mo - 1].replace(/^./, c => c.toUpperCase()) + " " + y; };
-const hayReunion = w => !["asamblea", "conmemoracion"].includes(w.tipoSemana);
-const conAux = w => S.ajustes.salaAux && w.tipoSemana !== "visita";
-
-/* Lista de casillas a llenar en una semana */
-function casillas(w) {
-  if (!hayReunion(w)) return [];
-  const L = [];
-  L.push({ k: "presidente", cap: "presidente", lbl: "Presidente", sec: "G" });
-  if (conAux(w)) L.push({ k: "consejero", cap: "consejero", lbl: "Consejero de la sala auxiliar", sec: "G" });
-  L.push({ k: "oracion_ini", cap: S.ajustes.presOracion ? "=presidente" : "oracion", lbl: "Oración inicial", sec: "G" });
-  for (const p of w.partes) {
-    const b = { parte: p, sec: p.sec, lbl: `${p.n}. ${p.titulo}`, sub: [p.min + " min.", p.amb, p.ref].filter(Boolean).join(" · ") };
-    const salas = conAux(w) ? ["", "B"] : [""];
-    switch (p.tipo) {
-      case "tesoros": case "perlas": case "auditorio": case "vida": case "necesidades": L.push({ ...b, k: "p" + p.n, cap: p.tipo }); break;
-      case "anciano": L.push({ ...b, k: "p" + p.n, cap: "=anciano" }); break;
-      case "presidente_parte": L.push({ ...b, k: "p" + p.n, cap: "=presidente" }); break;
-      case "lectura": salas.forEach(s => L.push({ ...b, k: "p" + p.n + s, cap: "lectura", sala: s })); break;
-      case "discurso_est": salas.forEach(s => L.push({ ...b, k: "p" + p.n + s, cap: "discurso", sala: s })); break;
-      case "demo": salas.forEach(s => L.push({ ...b, k: "p" + p.n + s, cap: "demo", sala: s, ayud: true, familia: !!p.familia })); break;
-      case "estudio":
-        if (w.tipoSemana === "visita") break;
-        L.push({ ...b, k: "p" + p.n, cap: "conductor", lbl: b.lbl + " · Conductor" });
-        L.push({ ...b, k: "p" + p.n + "L", cap: "lector", lbl: b.lbl + " · Lector" });
-        break;
-    }
-  }
-  L.push({ k: "oracion_fin", cap: "oracion", lbl: "Oración final", sec: "V" });
-  return L;
-}
-
-/* ---------- Elegibilidad y rotación ---------- */
-const ausente = (p, fecha) => (p.ausencias || []).some(a => a.desde <= fecha && fecha <= (a.hasta || a.desde)) ||
-  (p.ausencias || []).some(a => { const fin = new Date(fechaD(fecha).getTime() + 6 * 864e5).toISOString().slice(0, 10); return a.desde <= fin && (a.hasta || a.desde) >= fecha; });
-function puede(p, cap, w) {
-  if (!p.activo || ausente(p, w.fecha)) return false;
-  if (cap === "=anciano") return p.nom === "anciano";
-  return !!(p.caps || {})[cap];
-}
-
-/* Historial de asignaciones anteriores a una fecha */
-function historial(antesDe) {
-  const H = {}; const pares = new Set();
-  const reg = (id, tipo, fecha) => {
-    if (!id) return; const h = H[id] || (H[id] = { ult: null, porTipo: {}, total: 0, rec: 0, rt: {} });
-    if (!h.ult || fecha > h.ult) h.ult = fecha;
-    if (!h.porTipo[tipo] || fecha > h.porTipo[tipo]) h.porTipo[tipo] = fecha;
-    h.total++; if (semanasEntre(fecha, antesDe) <= 26) { h.rec++; h.rt[tipo] = (h.rt[tipo] || 0) + 1; }
-  };
-  for (const w of semanas()) {
-    if (w.fecha >= antesDe) continue;
-    const A = (S.asignaciones || {})[w.id]; if (!A) continue;
-    for (const c of casillas(w)) {
-      const a = A[c.k]; if (!a) continue;
-      if (c.cap === "=presidente") continue;   // oración inicial y partes del presidente: ya cuentan en "presidente"
-      const tipo = c.cap.replace("=", "");
-      reg(a.p, tipo, w.fecha);
-      if (a.a) { reg(a.a, "ayudante", w.fecha); pares.add([a.p, a.a].sort().join("|")); }
-    }
-  }
-  // Promedio de asignaciones (últimas 26 semanas) por grupo: ancianos, siervos, varones y hermanas
-  const prom = {}, n = {};
-  for (const p of S.hermanos) { if (!p.activo) continue; const g = grupoDe(p); prom[g] = (prom[g] || 0) + ((H[p.id] || {}).rec || 0); n[g] = (n[g] || 0) + 1; }
-  for (const g in prom) prom[g] /= n[g];
-  return { H, pares, prom };
-}
-const grupoDe = p => p.nom === "publicador" ? (p.sexo === "H" ? "varon" : "hermana") : p.nom;
-// Reparto equitativo por roles: cada parte (presidir, Tesoros, perlas, lectura, conducir...) rota entre
-// todos los que pueden hacerla, para que cada uno la haga más o menos las mismas veces.
-// Quien no hace un rol (por ejemplo, alguien que no preside) simplemente tiene menos partes al final:
-// no se le compensa con más partes de otro tipo. El total del grupo solo desempata, con poco peso.
-const cuenta = (hist, id, tipo) => ((hist.H[id] || {}).rt || {})[tipo] || 0;
-function puntaje(p, tipo, fecha, hist, pref, promTipo = 0) {
-  const h = hist.H[p.id];
-  const gapAll = h && h.ult ? Math.min(12, semanasEntre(h.ult, fecha)) : 12;
-  const gapTipo = h && h.porTipo[tipo] ? Math.min(16, semanasEntre(h.porTipo[tipo], fecha)) : 16;
-  const defTipo = promTipo - cuenta(hist, p.id, tipo);                       // positivo = ha hecho menos este rol
-  const defTotal = (hist.prom[grupoDe(p)] || 0) - (h ? h.rec : 0);
-  let s = defTipo * 10 + defTotal * 1.2 + gapTipo * 0.4 + gapAll * 0.3 + Math.random() * 0.8;
-  if (pref && p.nom === pref) s += 3;
-  if (tipo === "demo" && p.sexo === "H") s -= 25;          // los varones se reservan para lectura y discursos
-  if (tipo === "lector") s += p.nom === "siervo" ? 6 : p.nom === "anciano" ? -30 : 0;  // lector: siervos primero, ancianos solo si hace falta
-  return s;
-}
-const promedioTipo = (lista, tipo, hist) => lista.length ? lista.reduce((t, p) => t + cuenta(hist, p.id, tipo), 0) / lista.length : 0;
-
-function generarSemana(w, soloVacias = true) {
-  const A = (S.asignaciones[w.id] = S.asignaciones[w.id] || {});
-  const L = casillas(w);
-  const usados = new Map();
-  const usar = id => usados.set(id, (usados.get(id) || 0) + 1);
-  // Respetar lo bloqueado / ya puesto
-  for (const c of L) {
-    const a = A[c.k]; if (!a) continue;
-    if (a.lock || (soloVacias && a.p)) { if (a.p) usar(a.p); if (a.a) usar(a.a); }
-    else delete A[c.k];
-  }
-  const hist = historial(w.fecha);
-  // Orden: las casillas con menos candidatos primero
-  const orden = L.filter(c => !A[c.k]).map(c => ({ c, n: c.cap.startsWith("=") ? 0 : S.hermanos.filter(p => puede(p, c.cap, w)).length }))
-    .sort((x, y) => x.n - y.n).map(x => x.c);
-  const pres = () => (A.presidente || {}).p;
-  const avisos = [];
-  // El presidente siempre primero
-  orden.sort((x, y) => (y.k === "presidente") - (x.k === "presidente"));
-  for (const c of orden) {
-    if (c.cap === "=presidente") continue;
-    const tipo = c.cap.replace("=", "");
-    let cand = S.hermanos.filter(p => puede(p, c.cap, w));
-    let libres = cand.filter(p => !usados.has(p.id));
-    if (!libres.length) { libres = cand; if (cand.length) avisos.push(`${w.titulo}: se repitió a alguien en “${c.lbl}”.`); }
-    if (!libres.length) { avisos.push(`${w.titulo}: nadie disponible para “${c.lbl}”.`); continue; }
-    const pref = S.ajustes.preferir[tipo];
-    const pt = promedioTipo(cand, tipo, hist);
-    const sc = new Map(libres.map(p => [p.id, puntaje(p, tipo, w.fecha, hist, pref, pt)]));
-    libres.sort((a, b) => sc.get(b.id) - sc.get(a.id));
-    const elegido = libres[0];
-    const reg = { p: elegido.id };
-    usar(elegido.id);
-    if (c.ayud) {
-      let ay = S.hermanos.filter(p => p.id !== elegido.id && puede(p, "ayudante", w) &&
-        (p.sexo === elegido.sexo || (c.familia && p.familia && p.familia === elegido.familia)));
-      let ayl = ay.filter(p => !usados.has(p.id)); if (!ayl.length) ayl = ay;
-      const pa = promedioTipo(ay, "ayudante", hist);
-      const sa = new Map(ayl.map(p => [p.id, puntaje(p, "ayudante", w.fecha, hist, "", pa) - (hist.pares.has([elegido.id, p.id].sort().join("|")) ? 6 : 0)]));
-      ayl.sort((a, b) => sa.get(b.id) - sa.get(a.id));
-      if (ayl[0]) { reg.a = ayl[0].id; usar(ayl[0].id); }
-    }
-    A[c.k] = reg;
-  }
-  // Casillas que hace el presidente
-  for (const c of L) if (c.cap === "=presidente" && !(A[c.k] || {}).lock) A[c.k] = { p: pres() };
-  return avisos;
-}
-function generarMes(mes, todo) {
-  const av = [];
-  semanas().filter(w => mesDe(w) === mes).forEach(w => av.push(...generarSemana(w, !todo)));
-  guardar(); return av;
-}
+const hayReunion = Motor.hayReunion;
+const conAux = w => Motor.conAux(w, S.ajustes);
+const casillas = w => Motor.casillas(w, S.ajustes);
+const puede = Motor.puede;
+const grupoDe = Motor.grupoDe;
+const ctxMotor = () => ({ hermanos: S.hermanos, asignaciones: S.asignaciones, ajustes: S.ajustes, semanas: semanas() });
+const historial = antesDe => Motor.historial(ctxMotor(), antesDe);
+const generarSemana = (w, soloVacias = true) => Motor.generarSemana(ctxMotor(), w, soloVacias);
+function generarMes(mes, todo) { const av = Motor.generarMes(ctxMotor(), mes, todo); guardar(); return av; }
 
 function fechaReunion(w) {
   const i = DIAS.indexOf((S.ajustes.diaReunion || "").toLowerCase().trim());
