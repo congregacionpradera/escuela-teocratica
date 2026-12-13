@@ -671,6 +671,10 @@ function normalizar(o) {
     o.hermanos.forEach(h => { if (/^uwe bunk$/i.test(h.nombre.trim())) { delete h.caps.lector; delete h.caps.lectura; } });
     o.migraciones.uweSinLector = true;
   }
+  if (!o.migraciones.jorgeGomezLimitado) {   // Jorge Gómez (siervo): solo oración, perlas, ¿Qué dirías? y discurso
+    o.hermanos.forEach(h => { if (/^jorge g[oó]mez$/i.test(h.nombre.trim())) h.caps = { oracion: true, perlas: true, auditorio: true, discurso: true }; });
+    o.migraciones.jorgeGomezLimitado = true;
+  }
   return o;
 }
 function iniciar() {
