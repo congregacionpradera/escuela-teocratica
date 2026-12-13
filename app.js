@@ -184,6 +184,7 @@ function puntaje(p, tipo, fecha, hist, pref, promTipo = 0) {
   let s = defTipo * 10 + defTotal * 1.2 + gapTipo * 0.4 + gapAll * 0.3 + Math.random() * 0.8;
   if (pref && p.nom === pref) s += 3;
   if (tipo === "demo" && p.sexo === "H") s -= 25;          // los varones se reservan para lectura y discursos
+  if (tipo === "lector") s += p.nom === "siervo" ? 6 : p.nom === "anciano" ? -30 : 0;  // lector: siervos primero, ancianos solo si hace falta
   return s;
 }
 const promedioTipo = (lista, tipo, hist) => lista.length ? lista.reduce((t, p) => t + cuenta(hist, p.id, tipo), 0) / lista.length : 0;
@@ -660,6 +661,12 @@ function normalizar(o) {
   o.ajustes = Object.assign({}, AJUSTES_BASE, o.ajustes || {}); o.ajustes.preferir = Object.assign({}, AJUSTES_BASE.preferir, (o.ajustes || {}).preferir || {});
   o.asignaciones = o.asignaciones || {}; o.semanas = o.semanas || {}; o.congregacion = o.congregacion || "Congregación Pradera";
   o.hermanos.forEach(h => { h.caps = h.caps || {}; h.ausencias = h.ausencias || []; });
+  // Cambios de reglas que se aplican una sola vez a los datos guardados (sin borrar lo que el administrador cambió)
+  o.migraciones = o.migraciones || {};
+  if (!o.migraciones.ancianosLector) {
+    o.hermanos.forEach(h => { if (h.nom === "anciano") { h.caps.lector = true; delete h.caps.lectura; delete h.caps.discurso; } });
+    o.migraciones.ancianosLector = true;
+  }
   return o;
 }
 function iniciar() {
