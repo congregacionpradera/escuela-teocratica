@@ -683,9 +683,10 @@ async function entrarNube() {
   try {
     const yo = await NUBE.iniciarSesion(usuarioACorreo($("#correo").value), $("#clave").value);
     S = normalizar(await NUBE.cargar(), true); NUBE._fijarUltimo(S); localStorage.setItem(LS, JSON.stringify(S));
-    admin = yo.rol === "admin"; soloLectura = yo.rol === "lector";
-    document.body.classList.toggle("solo-lectura", soloLectura);
-    iniciar(); estadoNube(soloLectura ? "👁 Solo lectura" : "☁ Al día", "ok");
+    // Todos los que tienen acceso son del equipo y pueden editar
+    admin = true; soloLectura = false;
+    document.body.classList.remove("solo-lectura");
+    iniciar(); estadoNube("☁ Al día", "ok");
     setInterval(() => { if (document.visibilityState === "visible") recargarDeNube().catch(() => estadoNube("Sin conexión", "error")); }, 30000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recargarDeNube().catch(() => { }); });
   } catch (err) { $("#lockErr").textContent = err.message || "No se pudo entrar."; }
@@ -698,8 +699,8 @@ async function entrarDemo() {
     S = normalizar(await descifrar(f, CFG.demo.clave));
     const ctx = ctxMotor(); ctx.rand = (() => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
     for (const m of ["2027-01", "2027-02"]) Motor.generarMes(ctx, m);
-    admin = false; soloLectura = true; document.body.classList.add("solo-lectura");
-    iniciar(); estadoNube("👁 Solo lectura", "ok");
+    admin = true; soloLectura = false; document.body.classList.remove("solo-lectura");
+    iniciar(); estadoNube("Demostración", "ok");
   } catch { $("#lockErr").textContent = "No se pudo abrir la demostración."; }
 }
 async function entrar(e) {
