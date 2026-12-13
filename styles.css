@@ -178,3 +178,5 @@ fieldset.bloque[disabled]{opacity:.62}
 #correo{width:100%;margin:16px 0 0;text-align:center;font-size:17px}
 body.solo-lectura #gen,body.solo-lectura #regen{display:none}
 body.solo-lectura select[data-k],body.solo-lectura .asig button.lk,body.solo-lectura .tsem{pointer-events:none;opacity:.85}
+body.solo-lectura .asig button.lk{display:none}
+body.solo-lectura select[data-k],body.solo-lectura .tsem{appearance:none;-webkit-appearance:none;background:#f7f7f7;border-color:transparent}

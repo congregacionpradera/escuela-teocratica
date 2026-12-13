@@ -173,7 +173,7 @@ function enlazarMes() { const s = $("#mes"); if (s) s.onchange = () => { mesSel 
 V.programa = () => {
   const ws = semanas().filter(w => mesDe(w) === mesSel || !mesSel);
   $("#view").innerHTML = `
-  <div class="titulo-vista"><div><h2>Programa y asignaciones</h2><p>Propón el mes con un toque y ajusta lo que quieras. 🔒 fija una asignación para que no cambie.</p></div>
+  <div class="titulo-vista"><div><h2>Programa y asignaciones</h2><p>${soloLectura ? "Vista de solo lectura: aquí ves el programa y quién tiene cada parte." : "Propón el mes con un toque y ajusta lo que quieras. 🔒 fija una asignación para que no cambie."}</p></div>
     <div class="spacer"></div>${selectorMes()}
     <button class="btn oro" id="gen">Proponer asignaciones</button>
     <button class="btn" id="regen" title="Vuelve a calcular todo lo que no esté fijado">↻ Rehacer el mes</button></div>
@@ -608,13 +608,26 @@ async function entrarNube() {
     S = normalizar(await NUBE.cargar(), true); NUBE._fijarUltimo(S); localStorage.setItem(LS, JSON.stringify(S));
     admin = yo.rol === "admin"; soloLectura = yo.rol === "lector";
     document.body.classList.toggle("solo-lectura", soloLectura);
-    iniciar(); estadoNube("☁ Al día", "ok");
+    iniciar(); estadoNube(soloLectura ? "👁 Solo lectura" : "☁ Al día", "ok");
     setInterval(() => { if (document.visibilityState === "visible") recargarDeNube().catch(() => estadoNube("Sin conexión", "error")); }, 30000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recargarDeNube().catch(() => { }); });
   } catch (err) { $("#lockErr").textContent = err.message || "No se pudo entrar."; }
 }
+async function entrarDemo() {
+  // Demostración para el panel: muestra la app como la vería un usuario de solo lectura.
+  $("#lockErr").textContent = "Entrando…";
+  try {
+    const f = await (await fetch("data/congregacion.enc.json", { cache: "no-cache" })).json();
+    S = normalizar(await descifrar(f, CFG.demo.clave));
+    const ctx = ctxMotor(); ctx.rand = (() => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
+    for (const m of ["2027-01", "2027-02"]) Motor.generarMes(ctx, m);
+    admin = false; soloLectura = true; document.body.classList.add("solo-lectura");
+    iniciar(); estadoNube("👁 Solo lectura", "ok");
+  } catch { $("#lockErr").textContent = "No se pudo abrir la demostración."; }
+}
 async function entrar(e) {
   e.preventDefault();
+  if (CFG.demo) return entrarDemo();
   if (NUBE) return entrarNube();
   const c = $("#clave").value; $("#lockErr").textContent = "Verificando…";
   try {
@@ -628,7 +641,7 @@ async function entrar(e) {
   } catch (err) { $("#lockErr").textContent = "Clave incorrecta o sin conexión."; }
 }
 $("#lockForm").onsubmit = entrar;
-if (NUBE) {
+if (NUBE || CFG.demo) {
   const c = document.createElement("input"); c.type = "email"; c.id = "correo"; c.placeholder = "Correo"; c.autocomplete = "username"; c.required = true;
   $("#clave").before(c); $("#clave").placeholder = "Contraseña";
 }
