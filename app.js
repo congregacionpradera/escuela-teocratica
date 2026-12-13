@@ -46,16 +46,16 @@ let mesSel = null;
 /* ---------- Capacidades y reglas ---------- */
 const CAPS = [
   ["presidente", "Presidir la reunión"], ["oracion", "Oración"], ["tesoros", "Discurso de Tesoros"],
-  ["perlas", "Perlas escondidas"], ["auditorio", "Análisis con el auditorio (Maestros)"], ["vida", "Partes de Vida cristiana"],
+  ["perlas", "Perlas escondidas"], ["auditorio", "¿Qué dirías? (análisis con el auditorio)"], ["vida", "Partes de Vida cristiana"],
   ["necesidades", "Necesidades de la congregación"], ["conductor", "Conductor del estudio"], ["lector", "Lector del estudio"],
   ["consejero", "Consejero de la sala auxiliar"], ["lectura", "Lectura de la Biblia"], ["discurso", "Discurso de estudiante"],
   ["demo", "Estudiante en demostraciones"], ["ayudante", "Ayudante"]
 ];
-const CAP_CORTO = { presidente: "Presidir", oracion: "Oración", tesoros: "Tesoros", perlas: "Perlas", auditorio: "Auditorio", vida: "Vida crist.", necesidades: "Necesidades", conductor: "Conductor", lector: "Lector", consejero: "Consejero", lectura: "Lectura", discurso: "Discurso", demo: "Demostr.", ayudante: "Ayudante" };
+const CAP_CORTO = { presidente: "Presidir", oracion: "Oración", tesoros: "Tesoros", perlas: "Perlas", auditorio: "¿Qué dirías?", vida: "Vida crist.", necesidades: "Necesidades", conductor: "Conductor", lector: "Lector", consejero: "Consejero", lectura: "Lectura", discurso: "Discurso", demo: "Demostr.", ayudante: "Ayudante" };
 const NOMB = { anciano: "Anciano", siervo: "Siervo ministerial", publicador: "Publicador" };
 const TIPOS = {
   tesoros: "Discurso de Tesoros", perlas: "Perlas escondidas", lectura: "Lectura de la Biblia", demo: "Demostración (estudiante + ayudante)",
-  discurso_est: "Discurso de estudiante (varón)", auditorio: "Análisis con el auditorio", presidente_parte: "A cargo del presidente",
+  discurso_est: "Discurso de estudiante (varón)", auditorio: "¿Qué dirías? (análisis con el auditorio)", presidente_parte: "A cargo del presidente",
   vida: "Vida cristiana (anciano)", necesidades: "Necesidades de la congregación", anciano: "Cualquier anciano", estudio: "Estudio bíblico (conductor + lector)"
 };
 const TIPO_SEMANA = { normal: "Normal", visita: "Visita del superintendente de circuito", asamblea: "Semana de asamblea (sin reunión)", conmemoracion: "Conmemoración (sin reunión)" };
