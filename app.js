@@ -671,6 +671,10 @@ function normalizar(o) {
     o.hermanos.forEach(h => { if (/^hermano A$/i.test(h.nombre.trim())) { delete h.caps.lector; delete h.caps.lectura; } });
     o.migraciones.reglaA = true;
   }
+  if (!o.migraciones.reglaB) {   // hermano B (siervo): solo oración, perlas, ¿Qué dirías? y discurso
+    o.hermanos.forEach(h => { if (/^hermano B$/i.test(h.nombre.trim())) h.caps = { oracion: true, perlas: true, auditorio: true, discurso: true }; });
+    o.migraciones.reglaB = true;
+  }
   return o;
 }
 function iniciar() {
