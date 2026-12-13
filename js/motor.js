@@ -27,7 +27,12 @@
   function combinarSemanas(auto = [], base = [], locales = {}) {
     const m = new Map();
     auto.forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
-    base.forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
+    base.forEach(w => {
+      const b = JSON.parse(JSON.stringify(w)), a = m.get(w.id);
+      // Las semanas cargadas a mano conservan la lección (th) que trae la Guía leída de jw.org
+      if (a) for (const p of b.partes || []) { const q = (a.partes || []).find(x => x.n === p.n); if (q && q.leccion && !p.leccion) p.leccion = q.leccion; }
+      m.set(w.id, b);
+    });
     Object.entries(locales || {}).forEach(([id, w]) => m.set(id, Object.assign(m.get(id) || {}, w)));
     return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
   }

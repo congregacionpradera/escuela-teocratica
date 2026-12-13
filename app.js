@@ -209,7 +209,7 @@ function tarjetaSemana(w) {
     const cols = g.items.length === 1 ? [g.items[0], null] : g.items;
     for (const c of cols) {
       if (!c) { html += `<div></div>`; continue; }
-      html += `<div class="par">${selAsig(w, c, A[c.k], hist, false)}${c.ayud ? selAsig(w, c, A[c.k], hist, true) : ""}</div>`;
+      html += `<div class="par">${selAsig(w, c, A[c.k], hist, false)}${c.ayud ? selAsig(w, c, A[c.k], hist, true) : ""}${lineaLeccion(w, c, A[c.k])}</div>`;
     }
     html += `</div>`;
   }
@@ -226,6 +226,7 @@ function tarjetaSemana(w) {
     if (k === "presidente") casillas(w).filter(c => c.cap === "=presidente").forEach(c => AA[c.k] = { p: a.p, lock: true });
     guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id)));
   });
+  el.querySelectorAll("button.consejo").forEach(b => b.onclick = () => abrirConsejo(w, b.dataset.k));
   el.querySelectorAll("button.lk").forEach(b => b.onclick = () => {
     const a = (S.asignaciones[w.id] || {})[b.dataset.k]; if (!a) return; a.lock = !a.lock; guardar(); b.classList.toggle("on", a.lock);
   });
@@ -246,6 +247,80 @@ function selAsig(w, c, a, hist, esAy) {
   const sala = c.sala === "B" ? "B" : (c.sala === "" ? "A" : "");
   const dis = c.cap === "=presidente" ? "disabled" : "";
   return `<div class="asig">${sala ? `<span class="sala" title="${sala === "A" ? "Auditorio principal" : "Sala auxiliar"}">${sala}</span>` : ""}<select data-k="${c.k}" data-ay="${esAy ? 1 : 0}" class="${val ? "" : "vacio"}" ${dis}>${opts}</select>${esAy ? "" : `<button class="lk ${a.lock ? "on" : ""}" data-k="${c.k}" title="Fijar">🔒</button>`}</div>`;
+}
+
+/* ---------- Progreso de estudiantes (js/lecciones.js) ---------- */
+function textoLeccion(id, w, c) {
+  const n = leccionDe(w, c);
+  const ant = Lecciones.historialEstudiante(id, semanas(), S.asignaciones, S.progreso, casillasDe).filter(h => h.fecha < w.fecha).pop();
+  let t = n ? `\nLección: ${Lecciones.titulo(n)}` : "";
+  if (ant && ant.leccion) t += `\nLa vez anterior trabajó: ${Lecciones.titulo(ant.leccion)}${ant.resultado ? " (" + Lecciones.RESULTADO[ant.resultado].toLowerCase() + ")" : ""}${ant.nota ? ". Consejo: " + ant.nota : ""}`;
+  return t;
+}
+const casillasDe = w => casillas(w);
+const progresoDe = (w, k) => ((S.progreso || {})[w.id] || {})[k] || {};
+function leccionDe(w, c) { return progresoDe(w, c.k).leccion || (c.parte && c.parte.leccion) || null; }
+function lineaLeccion(w, c, a) {
+  if (!Lecciones.esEstudiante(c.cap) || !a || !a.p) return "";
+  const n = leccionDe(w, c), pr = progresoDe(w, c.k);
+  const est = pr.resultado === "logrado" ? `<span class="lec-ok" title="La logró">✓</span>` : pr.resultado === "seguir" ? `<span class="lec-seg" title="Seguir trabajándola">↻</span>` : "";
+  return `<div class="lec">${est}<span>${n ? esc(Lecciones.titulo(n)) : "Sin lección"}</span><button class="btn peq consejo" data-k="${c.k}">✎ Consejo</button></div>`;
+}
+function abrirConsejo(w, k) {
+  const c = casillas(w).find(x => x.k === k); const a = (S.asignaciones[w.id] || {})[k]; if (!c || !a || !a.p) return;
+  const pr = progresoDe(w, k), n = leccionDe(w, c);
+  const prev = Lecciones.historialEstudiante(a.p, semanas(), S.asignaciones, S.progreso, casillasDe).filter(h => h.fecha < w.fecha).slice(-3).reverse();
+  const d = $("#dlg");
+  d.innerHTML = `<header><h3>${esc(nom(a.p))}</h3><div style="font-size:13px;opacity:.85">${esc(w.titulo)} · ${esc(c.lbl)}${c.sala === "B" ? " · Sala auxiliar" : ""}</div></header><div class="cuerpo">
+    <div class="campo"><label>Lección del folleto <i>Seamos mejores lectores y maestros</i></label>
+      <select id="cLec"><option value="">— Sin lección —</option>${Object.entries(Lecciones.TH).map(([i, t]) => `<option value="${i}" ${+i === n ? "selected" : ""}>th ${i} · ${esc(t)}</option>`).join("")}</select>
+      ${c.parte && c.parte.leccion ? `<small class="muted">La Guía de actividades indica la lección ${c.parte.leccion}.</small>` : ""}</div>
+    <div class="campo"><label>¿Cómo le fue con la lección?</label><div class="row">
+      <label><input type="radio" name="cRes" value="" ${!pr.resultado ? "checked" : ""}> Aún no se ha presentado</label>
+      <label><input type="radio" name="cRes" value="logrado" ${pr.resultado === "logrado" ? "checked" : ""}> ✓ La logró</label>
+      <label><input type="radio" name="cRes" value="seguir" ${pr.resultado === "seguir" ? "checked" : ""}> ↻ Seguir trabajándola</label></div></div>
+    <div class="campo"><label>Consejo (breve, para la próxima vez)</label><textarea id="cNota" rows="3" placeholder="Ej.: buen contacto visual; hacer más pausas antes de los textos">${esc(pr.nota || "")}</textarea></div>
+    <div class="campo"><label>Sus partes anteriores</label>${prev.length ? `<table class="tabla">${prev.map(h => `<tr><td>${esc(h.titulo)}</td><td>${h.leccion ? esc(Lecciones.titulo(h.leccion)) : "—"}</td><td>${h.resultado ? esc(Lecciones.RESULTADO[h.resultado]) : "—"}</td><td class="muted">${esc(h.nota)}</td></tr>`).join("")}</table>` : `<p class="muted" style="margin:0">Es su primera parte registrada.</p>`}</div>
+  </div><footer><button class="btn" id="cNo">Cancelar</button><button class="btn prim" id="cOk">Guardar</button></footer>`;
+  d.showModal();
+  $("#cNo", d).onclick = () => d.close();
+  $("#cOk", d).onclick = () => {
+    const leccion = +$("#cLec", d).value || null, resultado = (d.querySelector("input[name=cRes]:checked") || {}).value || "", nota = $("#cNota", d).value.trim();
+    S.progreso = S.progreso || {}; const P = (S.progreso[w.id] = S.progreso[w.id] || {});
+    if (!resultado && !nota && (!leccion || leccion === (c.parte || {}).leccion)) delete P[k]; else P[k] = { leccion, resultado, nota };
+    guardar(); d.close(); render(); toast("Consejo guardado");
+  };
+}
+
+/* Pestaña Estudiantes: el progreso de cada uno */
+V.estudiantes = () => {
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Estudiantes</h2><p>Qué lección del folleto <i>Seamos mejores lectores y maestros</i> trabajó cada uno, si la logró y el consejo para la próxima vez.</p></div>
+  <div class="spacer"></div><select id="fe"><option value="">Todos</option><option value="varon">Varones</option><option value="hermana">Hermanas</option><option value="siervo">Siervos ministeriales</option></select><input type="text" id="buscaE" placeholder="Buscar"></div><div class="estudiantes" id="est"></div>`;
+  const hoy = new Date().toISOString().slice(0, 10);
+  const dibujar = () => {
+    const fg = $("#fe").value, q = $("#buscaE").value.toLowerCase();
+    const L = S.hermanos.filter(p => p.activo && (p.caps.lectura || p.caps.discurso || p.caps.demo)).filter(p => (!fg || grupoDe(p) === fg) && p.nombre.toLowerCase().includes(q))
+      .map(p => ({ p, H: Lecciones.historialEstudiante(p.id, semanas(), S.asignaciones, S.progreso, casillasDe) })).map(x => ({ ...x, R: Lecciones.resumen(x.H, hoy) }))
+      .sort((x, y) => x.p.nombre.localeCompare(y.p.nombre, "es"));
+    $("#est").innerHTML = L.map(({ p, R }) => `<button class="card estudiante" data-id="${p.id}">
+      <div class="row"><b>${esc(p.nombre)}</b><span class="spacer"></span><span class="badge" title="Lecciones logradas">${R.logradas.length}/20</span></div>
+      <div class="barra"><i style="width:${R.logradas.length * 5}%"></i></div>
+      <div class="muted" style="font-size:13px">${R.proxima ? `Próxima: ${esc(R.proxima.titulo)} · ${R.proxima.leccion ? esc(Lecciones.titulo(R.proxima.leccion)) : "sin lección"}` : `${R.partes} partes registradas`}</div>
+      ${R.pendientes.length ? `<div style="font-size:13px">↻ Seguir trabajando: ${R.pendientes.map(n => "th " + n).join(", ")}</div>` : ""}
+      ${R.ultimaConConsejo && R.ultimaConConsejo.nota ? `<div class="nota">“${esc(R.ultimaConConsejo.nota)}”</div>` : ""}
+    </button>`).join("") || `<p class="muted">No hay estudiantes con esos filtros.</p>`;
+    document.querySelectorAll(".estudiante").forEach(b => b.onclick = () => fichaEstudiante(b.dataset.id));
+  };
+  dibujar(); $("#fe").onchange = dibujar; $("#buscaE").oninput = dibujar;
+};
+function fichaEstudiante(id) {
+  const H = Lecciones.historialEstudiante(id, semanas(), S.asignaciones, S.progreso, casillasDe), R = Lecciones.resumen(H, new Date().toISOString().slice(0, 10));
+  const d = $("#dlg");
+  d.innerHTML = `<header><h3>${esc(nom(id))}</h3><div style="font-size:13px;opacity:.85">${R.logradas.length} de 20 lecciones logradas</div></header><div class="cuerpo">
+    <div class="th-grid">${Object.keys(Lecciones.TH).map(n => `<span class="th ${R.logradas.includes(+n) ? "ok" : R.pendientes.includes(+n) ? "seg" : ""}" title="${esc(Lecciones.TH[n])}">${n}</span>`).join("")}</div>
+    ${H.length ? `<table class="tabla" style="margin-top:12px"><tr><th>Semana</th><th>Parte</th><th>Lección</th><th>Resultado</th><th>Consejo</th></tr>${H.map(h => `<tr><td>${esc(h.titulo)}</td><td>${esc(h.parte ? h.parte.titulo : "")}</td><td>${h.leccion ? esc(Lecciones.titulo(h.leccion)) : "—"}</td><td>${h.resultado ? esc(Lecciones.RESULTADO[h.resultado]) : "—"}</td><td class="muted">${esc(h.nota)}</td></tr>`).join("")}</table>` : `<p class="muted">Todavía no tiene partes de estudiante.</p>`}
+  </div><footer><button class="btn prim" id="fOk">Cerrar</button></footer>`;
+  d.showModal(); $("#fOk", d).onclick = () => d.close();
 }
 
 /* Editor de semana */
@@ -365,7 +440,7 @@ V.mensajes = () => {
 Nombre: ${nom(id)}${x.rol === "Ayudante" ? " (ayudante)" : ""}
 ${x.otro ? (x.rol === "Ayudante" ? "Estudiante" : "Ayudante") + ": " + nom(x.otro) + "\n" : ""}Fecha: ${fechaReunion(x.w)}
 Intervención: ${x.c.parte.n}. ${x.c.parte.titulo}${x.c.parte.amb ? " · " + x.c.parte.amb : ""}${x.c.parte.ref ? " · " + x.c.parte.ref : ""}
-Se presentará en: ${x.sala}`).join("\n\n") + `\n\nPrepare su intervención con la Guía de actividades y las Instrucciones para la reunión Vida y Ministerio Cristianos (S-38).`;
+Se presentará en: ${x.sala}${x.rol === "Estudiante" ? textoLeccion(id, x.w, x.c) : ""}`).join("\n\n") + `\n\nPrepare su intervención con la Guía de actividades y las Instrucciones para la reunión Vida y Ministerio Cristianos (S-38).`;
     return `<div class="card msg" data-n="${esc(nom(id).toLowerCase())}"><b>${esc(nom(id))}</b> <span class="badge">${L.length}</span><pre>${esc(txt)}</pre>
       <div class="row"><button class="btn peq cp">Copiar</button><a class="btn peq" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">WhatsApp</a></div></div>`;
   }).join("");
@@ -438,17 +513,17 @@ const filaAus = a => `<div class="row fa" style="margin-bottom:6px"><input type=
 /* Historial */
 V.historial = () => {
   $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Historial</h2><p>Cuántas asignaciones ha tenido cada uno. La app reparte para que, dentro de cada grupo, todos tengan más o menos la misma cantidad.</p></div>
-  <div class="spacer"></div><select id="fp"><option value="13">Últimos 3 meses</option><option value="26">Últimos 6 meses</option><option value="0">Todo</option></select>
+  <div class="spacer"></div><select id="fp" title="Periodo">${[1, 2, 3, 4, 5, 6].map(m => `<option value="${m}" ${m === 3 ? "selected" : ""}>${m === 1 ? "Último mes" : `Últimos ${m} meses`}</option>`).join("")}<option value="0">Todo</option></select>
   <select id="fg"><option value="">Todos</option><option value="anciano">Ancianos</option><option value="siervo">Siervos ministeriales</option><option value="varon">Varones</option><option value="hermana">Hermanas</option></select></div><div id="resumen"></div><div id="tab"></div>`;
   const NG = { anciano: "Ancianos", siervo: "Siervos ministeriales", varon: "Varones", hermana: "Hermanas" };
   const dibujar = () => {
-    const fg = $("#fg").value, sem = +$("#fp").value;
+    const fg = $("#fg").value, nMeses = +$("#fp").value;
     // Hasta la última semana que ya tiene asignaciones; el periodo cuenta hacia atrás desde ahí
     const conAsig = semanas().filter(w => S.asignaciones[w.id] && Object.keys(S.asignaciones[w.id]).length);
     const fin = conAsig.length ? conAsig[conAsig.length - 1].fecha : "";
     const reg = {};
     for (const w of conAsig) {
-      if (sem && semanasEntre(w.fecha, fin) >= sem) continue;
+      if (nMeses) { const d = fechaD(fin); d.setMonth(d.getMonth() - nMeses); if (fechaD(w.fecha) <= d) continue; }
       const A = S.asignaciones[w.id];
       for (const c of casillas(w)) { const a = A[c.k]; if (!a || c.cap === "=presidente") continue;
         const add = (id, que) => { if (!id) return; const r = reg[id] || (reg[id] = { n: 0, ult: "", que: "" }); r.n++; if (w.fecha >= r.ult) { r.ult = w.fecha; r.que = que; } };
@@ -577,7 +652,7 @@ function enlazarNube() {
 /* ---------- Arranque ---------- */
 function normalizar(o, enNube = false) {
   o.ajustes = Object.assign({}, AJUSTES_BASE, o.ajustes || {}); o.ajustes.preferir = Object.assign({}, AJUSTES_BASE.preferir, (o.ajustes || {}).preferir || {});
-  o.asignaciones = o.asignaciones || {}; o.semanas = o.semanas || {}; o.congregacion = o.congregacion || "Congregación Pradera";
+  o.asignaciones = o.asignaciones || {}; o.semanas = o.semanas || {}; o.progreso = o.progreso || {}; o.congregacion = o.congregacion || "Congregación Pradera";
   o.hermanos.forEach(h => { h.caps = h.caps || {}; h.ausencias = h.ausencias || []; });
   if (enNube) return o;
   // Cambios de reglas que se aplican una sola vez a los datos guardados (sin borrar lo que el administrador cambió)
@@ -601,10 +676,12 @@ function iniciar() {
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { vista = b.dataset.v; render(); });
   render();
 }
+const DOMINIO_USUARIOS = "congregacionpradera.app";
+const usuarioACorreo = u => { u = u.trim(); return u.includes("@") ? u : u.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "") + "@" + DOMINIO_USUARIOS; };
 async function entrarNube() {
   $("#lockErr").textContent = "Verificando…";
   try {
-    const yo = await NUBE.iniciarSesion($("#correo").value, $("#clave").value);
+    const yo = await NUBE.iniciarSesion(usuarioACorreo($("#correo").value), $("#clave").value);
     S = normalizar(await NUBE.cargar(), true); NUBE._fijarUltimo(S); localStorage.setItem(LS, JSON.stringify(S));
     admin = yo.rol === "admin"; soloLectura = yo.rol === "lector";
     document.body.classList.toggle("solo-lectura", soloLectura);
@@ -642,7 +719,7 @@ async function entrar(e) {
 }
 $("#lockForm").onsubmit = entrar;
 if (NUBE || CFG.demo) {
-  const c = document.createElement("input"); c.type = "email"; c.id = "correo"; c.placeholder = "Correo"; c.autocomplete = "username"; c.required = true;
+  const c = document.createElement("input"); c.type = "text"; c.id = "correo"; c.placeholder = "Usuario"; c.autocomplete = "username"; c.autocapitalize = "none"; c.required = true;
   $("#clave").before(c); $("#clave").placeholder = "Contraseña";
 }
 // Siempre se abre en la pantalla de entrada (con la imagen); los datos guardados se conservan.

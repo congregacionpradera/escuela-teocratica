@@ -79,11 +79,12 @@
     async function cargar() {
       if (!yo) await cargarPerfil();
       const cid = yo.congregacion_id;
-      const [cong, hermanos, semanas, asign] = await Promise.all([
+      const [cong, hermanos, semanas, asign, prog] = await Promise.all([
         pedir(`/rest/v1/congregaciones?id=eq.${cid}&select=*`),
         pedir(`/rest/v1/hermanos?congregacion_id=eq.${cid}&select=*&order=nombre`),
         pedir(`/rest/v1/semanas?congregacion_id=eq.${cid}&select=*`),
-        pedir(`/rest/v1/asignaciones?congregacion_id=eq.${cid}&select=*`)
+        pedir(`/rest/v1/asignaciones?congregacion_id=eq.${cid}&select=*`),
+        pedir(`/rest/v1/progreso?congregacion_id=eq.${cid}&select=*`).catch(() => [])
       ]);
       const S = { congregacion: (cong[0] || {}).nombre || "Congregación", ajustes: (cong[0] || {}).ajustes || {}, hermanos: hermanos.map(hermanoAApp), semanas: {}, asignaciones: {}, migraciones: {} };
       for (const s of semanas) S.semanas[s.id] = s.datos;
@@ -91,13 +92,23 @@
         const r = (S.asignaciones[a.semana_id] ||= {});
         r[a.casilla] = Object.assign({}, a.persona ? { p: a.persona } : {}, a.ayudante ? { a: a.ayudante } : {}, a.fijo ? { lock: true } : {});
       }
+      S.progreso = {};
+      for (const p of prog || []) (S.progreso[p.semana_id] ||= {})[p.casilla] = { leccion: p.leccion, resultado: p.resultado || "", nota: p.nota || "" };
       ultimo = copia(S);
       return S;
     }
 
     /* Calcula qué cambió entre lo último sincronizado y el estado actual */
     function diferencias(antes, S) {
-      const cid = yo.congregacion_id, d = { asigUpsert: [], asigBorrar: [], hermanosUpsert: [], hermanosBorrar: [], semanasUpsert: [], ajustes: null };
+      const cid = yo.congregacion_id, d = { asigUpsert: [], asigBorrar: [], hermanosUpsert: [], hermanosBorrar: [], semanasUpsert: [], progUpsert: [], progBorrar: [], ajustes: null };
+      const P0 = antes.progreso || {}, P1 = S.progreso || {};
+      for (const sem of new Set([...Object.keys(P0), ...Object.keys(P1)])) {
+        const x = P0[sem] || {}, y = P1[sem] || {};
+        for (const cas of new Set([...Object.keys(x), ...Object.keys(y)])) {
+          if (!y[cas]) { d.progBorrar.push({ sem, cas }); continue; }
+          if (JSON.stringify(x[cas]) !== JSON.stringify(y[cas])) d.progUpsert.push({ congregacion_id: cid, semana_id: sem, casilla: cas, leccion: y[cas].leccion || null, resultado: y[cas].resultado || null, nota: y[cas].nota || "" });
+        }
+      }
       const A0 = antes.asignaciones || {}, A1 = S.asignaciones || {};
       for (const sem of new Set([...Object.keys(A0), ...Object.keys(A1)])) {
         const x = A0[sem] || {}, y = A1[sem] || {};
@@ -116,7 +127,7 @@
       if (JSON.stringify(antes.ajustes || {}) !== JSON.stringify(S.ajustes || {}) || antes.congregacion !== S.congregacion) d.ajustes = { nombre: S.congregacion, ajustes: S.ajustes };
       return d;
     }
-    const vacio = d => !d.asigUpsert.length && !d.asigBorrar.length && !d.hermanosUpsert.length && !d.hermanosBorrar.length && !d.semanasUpsert.length && !d.ajustes;
+    const vacio = d => !d.progUpsert.length && !d.progBorrar.length && !d.asigUpsert.length && !d.asigBorrar.length && !d.hermanosUpsert.length && !d.hermanosBorrar.length && !d.semanasUpsert.length && !d.ajustes;
 
     /* Envía las diferencias. Los hermanos van primero (las asignaciones los referencian). */
     async function sincronizar(S) {
@@ -129,6 +140,8 @@
       if (d.ajustes) await pedir(`/rest/v1/congregaciones?id=eq.${cid}`, { method: "PATCH", body: d.ajustes, prefer: "return=minimal" });
       if (d.asigUpsert.length) await pedir("/rest/v1/asignaciones", { method: "POST", body: d.asigUpsert, prefer: up });
       for (const { sem, cas } of d.asigBorrar) await pedir(`/rest/v1/asignaciones?congregacion_id=eq.${cid}&semana_id=eq.${encodeURIComponent(sem)}&casilla=eq.${encodeURIComponent(cas)}`, { method: "DELETE", prefer: "return=minimal" });
+      if (d.progUpsert.length) await pedir("/rest/v1/progreso", { method: "POST", body: d.progUpsert, prefer: up });
+      for (const { sem, cas } of d.progBorrar) await pedir(`/rest/v1/progreso?congregacion_id=eq.${cid}&semana_id=eq.${encodeURIComponent(sem)}&casilla=eq.${encodeURIComponent(cas)}`, { method: "DELETE", prefer: "return=minimal" });
       for (const id of d.hermanosBorrar) await pedir(`/rest/v1/hermanos?congregacion_id=eq.${cid}&id=eq.${encodeURIComponent(id)}`, { method: "DELETE", prefer: "return=minimal" });
       ultimo = copia(S);
       return { enviado: true, cambios: d };

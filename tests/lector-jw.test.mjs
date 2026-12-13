@@ -48,6 +48,9 @@ test("lee una semana completa de la Guía de actividades", () => {
   assert.deepEqual(t, { 1: "tesoros", 2: "perlas", 3: "lectura", 4: "presidente_parte", 5: "demo", 6: "auditorio", 7: "discurso_est", 8: "necesidades", 9: "estudio" });
   const p = Object.fromEntries(w.partes.map(x => [x.n, x]));
   assert.equal(p[3].ref, "Eze 18:1-13");
+  assert.equal(p[3].leccion, 5, "la lectura trae la lección th 5");
+  assert.equal(p[7].leccion, 7, "el discurso trae la lección th 7");
+  assert.equal(p[1].leccion, undefined);
   assert.equal(p[5].familia, true, "en Empecemos conversaciones el ayudante puede ser de la familia");
   assert.equal(p[5].amb, "Predicación informal");
   assert.equal(p[9].ref, "gwt libro 26 párrs. 1-6");

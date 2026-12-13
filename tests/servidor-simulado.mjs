@@ -3,7 +3,7 @@
 // que inició sesión (rol "authenticated" + su id), así que la seguridad por filas se prueba de verdad.
 import { execFileSync } from "node:child_process";
 
-const PK = { hermanos: ["congregacion_id", "id"], semanas: ["congregacion_id", "id"], asignaciones: ["congregacion_id", "semana_id", "casilla"], congregaciones: ["id"], usuarios: ["user_id"], registro_cambios: ["id"] };
+const PK = { progreso: ["congregacion_id", "semana_id", "casilla"], hermanos: ["congregacion_id", "id"], semanas: ["congregacion_id", "id"], asignaciones: ["congregacion_id", "semana_id", "casilla"], congregaciones: ["id"], usuarios: ["user_id"], registro_cambios: ["id"] };
 const lit = v => `'${String(v).replace(/'/g, "''")}'`;
 const ident = s => { if (!/^[a-z_]+$/.test(s)) throw new Error("columna inválida " + s); return s; };
 

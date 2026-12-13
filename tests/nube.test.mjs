@@ -81,3 +81,17 @@ test("el administrador cambia hermanos y ve el registro de cambios con autor", o
   assert.ok(reg.some(x => x.tabla === "hermanos" && x.clave === "varon-18" && x.user_id === U.admin));
   assert.ok(reg.some(x => x.tabla === "asignaciones" && x.user_id === U.super), "también registra lo que hizo el superintendente");
 });
+
+test("los consejos de los estudiantes se guardan en la nube y el usuario de solo lectura no los ve", opts, async () => {
+  const D = conexion(); await D.iniciarSesion("super@x", "s"); const S = await D.cargar();
+  const w = Object.keys(S.asignaciones)[0];
+  S.progreso[w] = { p3: { leccion: 5, resultado: "seguir", nota: "Más pausas" } };
+  const r = await D.sincronizar(S);
+  assert.equal(r.cambios.progUpsert.length, 1);
+  const otra = conexion(); await otra.iniciarSesion("admin@x", "a");
+  assert.deepEqual((await otra.cargar()).progreso[w].p3, { leccion: 5, resultado: "seguir", nota: "Más pausas" });
+  const L = conexion(); await L.iniciarSesion("lector@x", "l");
+  assert.deepEqual((await L.cargar()).progreso, {}, "el lector no ve los consejos");
+  delete S.progreso[w].p3; await D.sincronizar(S);
+  assert.equal(+psql(`select count(*) from progreso where congregacion_id='${CID}'`), 0);
+});
