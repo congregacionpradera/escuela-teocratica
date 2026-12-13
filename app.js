@@ -667,6 +667,10 @@ function normalizar(o) {
     o.hermanos.forEach(h => { if (h.nom === "anciano") { h.caps.lector = true; delete h.caps.lectura; delete h.caps.discurso; } });
     o.migraciones.ancianosLector = true;
   }
+  if (!o.migraciones.reglaA) {   // hermano A no lee
+    o.hermanos.forEach(h => { if (/^hermano A$/i.test(h.nombre.trim())) { delete h.caps.lector; delete h.caps.lectura; } });
+    o.migraciones.reglaA = true;
+  }
   return o;
 }
 function iniciar() {
