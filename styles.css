@@ -195,3 +195,19 @@ body.solo-lectura .lec .consejo{display:none}
 .th-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
 .th{display:grid;place-items:center;height:34px;border-radius:8px;background:#eceff3;font-weight:600;font-size:13px}
 .th.ok{background:#d9f2e3;color:#1f6b3e}.th.seg{background:#fbecc8;color:#7a5a12}
+
+/* Toque de color: encabezado con degradado azul y pestañas con acento propio */
+.top{background:linear-gradient(120deg,#1d2433 0%,#263a5c 55%,#35588f 100%);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.tabs button{display:flex;align-items:center;gap:7px;opacity:.85}
+.tabs button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#9fb9e3);box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.tabs button[data-v=programa]{--c:#5fb3c1}
+.tabs button[data-v=compartir]{--c:#e0b450}
+.tabs button[data-v=mensajes]{--c:#e07a6f}
+.tabs button[data-v=hermanos]{--c:#8fc77e}
+.tabs button[data-v=estudiantes]{--c:#c79be0}
+.tabs button[data-v=historial]{--c:#7fa6e8}
+.tabs button[data-v=ajustes]{--c:#c9ced8}
+.tabs button:hover{background:rgba(255,255,255,.12)}
+.tabs button.on{background:#fff;color:#1d2433;border-color:var(--c,#9fb9e3);box-shadow:0 -2px 8px rgba(0,0,0,.12)}
+.titulo-vista h2{position:relative;padding-left:14px}
+.titulo-vista h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:5px;border-radius:3px;background:linear-gradient(#4a6da7,#5fb3c1)}
