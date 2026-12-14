@@ -511,19 +511,35 @@ function editarPersona(p) {
 const filaAus = a => `<div class="row fa" style="margin-bottom:6px"><input type="date" class="d" value="${a.desde}"> a <input type="date" class="h" value="${a.hasta || ""}"><button type="button" class="btn peq qa">✕</button></div>`;
 
 /* Historial */
+// Semanas que ya tienen asignaciones, y los meses programados a partir de ellas
+const semanasConAsig = () => semanas().filter(w => S.asignaciones[w.id] && Object.keys(S.asignaciones[w.id]).length);
+function rangoMeses(a, b) {
+  const [ya, ma] = a.split("-"), [yb, mb] = b.split("-"), na = MESES[+ma - 1], nb = MESES[+mb - 1];
+  if (a === b) return nombreMes(a);
+  const ini = na.replace(/^./, c => c.toUpperCase());
+  if (ya === yb) return (+mb - +ma === 1 ? `${ini} y ${nb}` : `${ini} a ${nb}`) + ` ${yb}`;
+  return `${ini} ${ya} a ${nb} ${yb}`;
+}
+function opcionesPeriodo() {
+  const ms = [...new Set(semanasConAsig().map(w => w.fecha.slice(0, 7)))].sort();
+  if (!ms.length) return `<option value="">Aún no hay meses programados</option>`;
+  const ult = ms[ms.length - 1], op = [];
+  // Primero lo programado completo; luego tramos que terminan en el último mes; luego cada mes por separado
+  for (let i = 0; i < ms.length; i++) op.push([`${ms[i]}|${ult}`, rangoMeses(ms[i], ult) + (i === 0 && ms.length > 1 ? " (todo lo programado)" : "")]);
+  for (const m of ms.slice(0, -1).reverse()) op.push([`${m}|${m}`, nombreMes(m)]);
+  return op.map(([v, t], i) => `<option value="${v}" ${i === 0 ? "selected" : ""}>${t}</option>`).join("");
+}
 V.historial = () => {
   $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Historial</h2><p>Cuántas asignaciones ha tenido cada uno. La app reparte para que, dentro de cada grupo, todos tengan más o menos la misma cantidad.</p></div>
-  <div class="spacer"></div><select id="fp" title="Periodo">${[1, 2, 3, 4, 5, 6].map(m => `<option value="${m}" ${m === 3 ? "selected" : ""}>${m === 1 ? "Último mes" : `Últimos ${m} meses`}</option>`).join("")}<option value="0">Todo</option></select>
+  <div class="spacer"></div><select id="fp" title="Meses programados">${opcionesPeriodo()}</select>
   <select id="fg"><option value="">Todos</option><option value="anciano">Ancianos</option><option value="siervo">Siervos ministeriales</option><option value="varon">Varones</option><option value="hermana">Hermanas</option></select></div><div id="resumen"></div><div id="tab"></div>`;
   const NG = { anciano: "Ancianos", siervo: "Siervos ministeriales", varon: "Varones", hermana: "Hermanas" };
   const dibujar = () => {
-    const fg = $("#fg").value, nMeses = +$("#fp").value;
-    // Hasta la última semana que ya tiene asignaciones; el periodo cuenta hacia atrás desde ahí
-    const conAsig = semanas().filter(w => S.asignaciones[w.id] && Object.keys(S.asignaciones[w.id]).length);
-    const fin = conAsig.length ? conAsig[conAsig.length - 1].fecha : "";
+    const fg = $("#fg").value, [desde, hasta] = ($("#fp").value || "|").split("|");
+    // Cuenta solo los meses programados que se eligieron (por ejemplo, enero y febrero)
     const reg = {};
-    for (const w of conAsig) {
-      if (nMeses) { const d = fechaD(fin); d.setMonth(d.getMonth() - nMeses); if (fechaD(w.fecha) <= d) continue; }
+    for (const w of semanasConAsig()) {
+      const m = w.fecha.slice(0, 7); if (desde && (m < desde || m > hasta)) continue;
       const A = S.asignaciones[w.id];
       for (const c of casillas(w)) { const a = A[c.k]; if (!a || c.cap === "=presidente") continue;
         const add = (id, que) => { if (!id) return; const r = reg[id] || (reg[id] = { n: 0, ult: "", que: "" }); r.n++; if (w.fecha >= r.ult) { r.ult = w.fecha; r.que = que; } };
