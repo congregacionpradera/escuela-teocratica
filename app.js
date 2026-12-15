@@ -368,13 +368,40 @@ function editarSemana(w) {
 
 /* Hoja para compartir */
 V.compartir = () => {
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Programa para compartir</h2><p>El mismo formato que envían a los hermanos. Imprime o guarda en PDF para enviarlo por WhatsApp.</p></div>
-    <div class="spacer"></div>${selectorMes()}<button class="btn prim" onclick="print()">🖨️ Imprimir / PDF</button><button class="btn" id="copiarTxt">Copiar en texto</button></div><div class="hojas" id="hojas"></div>`;
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Programa para compartir</h2><p>El mismo formato que reciben los hermanos. Compártelo como imagen por WhatsApp, o imprímelo y guárdalo en PDF.</p></div>
+    <div class="spacer"></div>${selectorMes()}<button class="btn prim" id="compImg">📷 Compartir imagen</button><button class="btn" onclick="print()">🖨️ Imprimir / PDF</button></div><div class="hojas" id="hojas"></div>`;
   enlazarMes();
   const ws = semanas().filter(w => mesDe(w) === mesSel && hayReunion(w));
-  $("#hojas").innerHTML = ws.map(hoja).join("") || `<p class="muted">No hay semanas con reunión en este mes.</p>`;
-  $("#copiarTxt").onclick = () => { navigator.clipboard.writeText(ws.map(textoSemana).join("\n\n")); toast("Programa copiado"); };
+  $("#hojas").innerHTML = ws.map(w => `<div class="hoja-caja">${hoja(w)}<button class="btn peq no-print img-sem" data-id="${w.id}">📷 Compartir esta semana</button></div>`).join("") || `<p class="muted">No hay semanas con reunión en este mes.</p>`;
+  $("#compImg").onclick = () => compartirImagenes([...document.querySelectorAll("#hojas .hoja")], `Programa ${nombreMes(mesSel)}`);
+  document.querySelectorAll(".img-sem").forEach(b => b.onclick = () => compartirImagenes([b.previousElementSibling], "Programa " + (semanas().find(w => w.id === b.dataset.id) || {}).titulo));
 };
+/* Convierte cada hoja en una imagen PNG y la comparte (WhatsApp en el celular) o la copia/descarga en el computador */
+async function compartirImagenes(hojas, titulo) {
+  if (!hojas.length) return;
+  if (!window.htmlToImage) return toast("No se pudo preparar la imagen");
+  toast("Preparando imagen…");
+  try {
+    const archivos = [];
+    for (const [i, el] of hojas.entries()) {
+      const blob = await htmlToImage.toBlob(el, { pixelRatio: 2, backgroundColor: "#ffffff", style: { boxShadow: "none", margin: "0" } });
+      const sem = (el.querySelector(".h-sem") || {}).textContent || String(i + 1);
+      archivos.push(new File([blob], `Programa ${sem.split("|")[0].trim()}.png`.replace(/[^\p{L}\p{N} ._-]/gu, ""), { type: "image/png" }));
+    }
+    if (navigator.canShare && navigator.canShare({ files: archivos })) {
+      await navigator.share({ files: archivos, title: titulo });
+      return;
+    }
+    if (archivos.length === 1 && navigator.clipboard && window.ClipboardItem) {
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": archivos[0] })]); toast("Imagen copiada: pégala en WhatsApp"); return; } catch (e) { /* se descarga */ }
+    }
+    for (const f of archivos) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    toast(archivos.length > 1 ? "Imágenes descargadas" : "Imagen descargada");
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+    toast("No se pudo crear la imagen");
+  }
+}
 function hoja(w) {
   const A = S.asignaciones[w.id] || {}; const t = horario(w); const g = k => esc(nom((A[k] || {}).p));
   const par = k => { const a = A[k] || {}; return a.p ? esc(nom(a.p)) + (a.a ? " – " + esc(nom(a.a)) : "") : ""; };
