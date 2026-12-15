@@ -5,7 +5,7 @@ create table if not exists progreso (
   semana_id        text not null,
   casilla          text not null,
   leccion          smallint check (leccion between 1 and 20),
-  resultado        text check (resultado in ('logrado','seguir')),
+  resultado        text check (resultado in ('excelente','bueno','regular','logrado','seguir')),
   nota             text not null default '',
   actualizado_por  uuid default auth.uid(),
   actualizado_en   timestamptz not null default now(),

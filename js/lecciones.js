@@ -4,7 +4,9 @@
  * que la Guía de actividades indica ("th lección 11"). El consejero anota si el estudiante la logró
  * y un consejo breve. Con eso, cada estudiante tiene su historial y la próxima vez sabe qué trabajó.
  *
- * progreso = { [semanaId]: { [casilla]: { leccion, resultado: "logrado" | "seguir", nota } } }
+ * Calificación: excelente, bueno o regular. Si la última parte no fue excelente, en la siguiente
+ * se le recuerda esa lección (solo la inmediatamente anterior).
+ * progreso = { [semanaId]: { [casilla]: { leccion, resultado: "excelente" | "bueno" | "regular", nota } } }
  * Funciona en el navegador (window.Lecciones) y en Node (pruebas).
  */
 (function (raiz, fabrica) {
@@ -20,7 +22,10 @@
     13: "Resaltar el valor práctico", 14: "Destacar los puntos principales", 15: "Hablar con convicción", 16: "Ser edificante y positivo",
     17: "Hablar con sencillez", 18: "Presentar información instructiva", 19: "Llegar al corazón", 20: "Hacer una buena conclusión"
   };
-  const RESULTADO = { logrado: "La logró", seguir: "Seguir trabajándola" };
+  const RESULTADO = { excelente: "Excelente", bueno: "Bueno", regular: "Regular" };
+  // Anotaciones antiguas: "logrado" cuenta como excelente y "seguir" como regular
+  const nivel = r => r === "logrado" ? "excelente" : r === "seguir" ? "regular" : (RESULTADO[r] ? r : "");
+  const porRecordar = r => nivel(r) === "bueno" || nivel(r) === "regular";
   const titulo = n => TH[n] ? `th ${n} · ${TH[n]}` : "";
   const esEstudiante = cap => cap === "lectura" || cap === "discurso" || cap === "demo";
 
@@ -37,21 +42,29 @@
         const pr = ((progreso || {})[w.id] || {})[c.k] || {};
         const leccion = pr.leccion || (c.parte && c.parte.leccion) || null;
         L.push({ semana: w.id, fecha: w.fecha, titulo: w.titulo, casilla: c.k, parte: c.parte, sala: c.sala === "B" ? "B" : "A",
-          ayudante: a.a || null, leccion, resultado: pr.resultado || "", nota: pr.nota || "" });
+          ayudante: a.a || null, leccion, resultado: nivel(pr.resultado), nota: pr.nota || "" });
       }
     }
     return L.sort((x, y) => x.fecha.localeCompare(y.fecha));
   }
 
-  /* Resumen: lecciones logradas, la que está trabajando y la última anotación con consejo */
-  function resumen(historial, hoy = "9999") {
-    const logradas = new Set(historial.filter(h => h.resultado === "logrado" && h.leccion).map(h => h.leccion));
-    // Lo anotado por el consejero cuenta siempre; la próxima parte es la primera futura que aún no tiene anotación
-    const proxima = historial.find(h => h.fecha > hoy && !h.resultado) || null;
-    const ultimaConConsejo = [...historial].reverse().find(h => h.resultado || h.nota) || null;
-    const pendientes = [...new Set(historial.filter(h => h.resultado === "seguir" && h.leccion && !logradas.has(h.leccion)).map(h => h.leccion))];
-    return { logradas: [...logradas].sort((a, b) => a - b), total: 20, pendientes, ultimaConConsejo, proxima, partes: historial.length };
+  /* Recordatorio para una parte: la parte inmediatamente anterior, si quedó en bueno o regular.
+     Si fue excelente (o aún no se calificó) no hay nada que recordar. */
+  function recordatorio(historial, fecha) {
+    const ant = historial.filter(h => h.fecha < fecha).pop();
+    return ant && ant.leccion && porRecordar(ant.resultado) ? ant : null;
   }
 
-  return { TH, RESULTADO, titulo, esEstudiante, historialEstudiante, resumen };
+  /* Resumen: lecciones excelentes, la próxima parte, qué recordarle y la última anotación con consejo */
+  function resumen(historial, hoy = "9999") {
+    const logradas = new Set(historial.filter(h => h.resultado === "excelente" && h.leccion).map(h => h.leccion));
+    const proxima = historial.find(h => h.fecha > hoy && !h.resultado) || null;
+    const ultimaConConsejo = [...historial].reverse().find(h => h.resultado || h.nota) || null;
+    const ultimaCalificada = [...historial].reverse().find(h => h.resultado) || null;
+    const recordar = ultimaCalificada && ultimaCalificada.leccion && porRecordar(ultimaCalificada.resultado) ? ultimaCalificada : null;
+    const pendientes = [...new Set(historial.filter(h => porRecordar(h.resultado) && h.leccion && !logradas.has(h.leccion)).map(h => h.leccion))];
+    return { logradas: [...logradas].sort((a, b) => a - b), total: 20, pendientes, recordar, ultimaConConsejo, proxima, partes: historial.length };
+  }
+
+  return { TH, RESULTADO, nivel, porRecordar, recordatorio, titulo, esEstudiante, historialEstudiante, resumen };
 });

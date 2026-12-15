@@ -43,3 +43,25 @@ test("el ayudante no cuenta como parte de estudiante en su historial", () => {
   assert.equal(Lecciones.historialEstudiante("hermana-1", ctx.semanas, ctx.asignaciones, {}, casillasDe).length, 1);
   assert.equal(Lecciones.historialEstudiante("hermana-2", ctx.semanas, ctx.asignaciones, {}, casillasDe).length, 0);
 });
+
+test("calificación: si no fue excelente, en la siguiente parte se le recuerda solo la lección anterior", () => {
+  const ctx = nuevoContexto();
+  const [w1, w2, w3] = ctx.semanas;
+  ctx.asignaciones = { [w1.id]: { p3: { p: "varon-1" } }, [w2.id]: { p3: { p: "varon-1" } }, [w3.id]: { p3: { p: "varon-1" } } };
+  const casillasDe = w => Motor.casillas(w, ctx.ajustes);
+  const H = pr => Lecciones.historialEstudiante("varon-1", ctx.semanas, ctx.asignaciones, pr, casillasDe);
+  // Lección 5 regular → en la siguiente se le recuerda
+  let pr = { [w1.id]: { p3: { leccion: 5, resultado: "regular", nota: "Subir el volumen" } } };
+  assert.equal(Lecciones.recordatorio(H(pr), w2.fecha).leccion, 5);
+  // La siguiente (lección 10) fue excelente → en la tercera ya no hay nada que recordar
+  pr[w2.id] = { p3: { leccion: 10, resultado: "excelente" } };
+  assert.equal(Lecciones.recordatorio(H(pr), w3.fecha), null, "solo se mira la inmediatamente anterior");
+  assert.equal(Lecciones.resumen(H(pr)).recordar, null);
+  // Si la segunda fue buena, en la tercera se recuerda la segunda
+  pr[w2.id] = { p3: { leccion: 10, resultado: "bueno" } };
+  assert.equal(Lecciones.recordatorio(H(pr), w3.fecha).leccion, 10);
+  assert.equal(Lecciones.resumen(H(pr)).recordar.leccion, 10);
+  // Las anotaciones antiguas se leen con la nueva escala
+  assert.equal(Lecciones.nivel("logrado"), "excelente");
+  assert.equal(Lecciones.nivel("seguir"), "regular");
+});

@@ -211,3 +211,9 @@ body.solo-lectura .lec .consejo{display:none}
 .tabs button.on{background:#fff;color:#1d2433;border-color:var(--c,#9fb9e3);box-shadow:0 -2px 8px rgba(0,0,0,.12)}
 .titulo-vista h2{position:relative;padding-left:14px}
 .titulo-vista h2::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:5px;border-radius:3px;background:linear-gradient(#4a6da7,#5fb3c1)}
+
+/* Calificación de lecciones */
+.niv{font-weight:700;font-size:12px;white-space:nowrap}
+.niv-excelente{color:#1f8a4c}.niv-bueno{color:#3767b0}.niv-regular{color:#b26b00}
+.lec.rec{color:#8a5300;background:#fff6e5;border-left:3px solid #e0a63a;padding:3px 8px;border-radius:4px;font-size:12px}
+.aviso-rec{background:#fff6e5;border-left:4px solid #e0a63a;padding:10px 12px;border-radius:6px;margin:4px 0 12px;font-size:14px}
