@@ -465,7 +465,7 @@ V.hermanos = () => {
     $("#grupos").innerHTML = G.map(([cls, tit, f]) => {
       const L = S.hermanos.filter(f).filter(p => !q || p.nombre.toLowerCase().includes(q)).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre, "es"));
       return `<div class="grupo g-${cls}"><h3>${tit}<span>${S.hermanos.filter(f).filter(p => p.activo).length}</span></h3>${L.map(p => `<button class="persona ${p.activo ? "" : "inactivo"}" data-id="${p.id}"><b>${esc(p.nombre)}</b>
-        <div class="tags">${CAPS.filter(([k]) => p.caps[k]).map(([k]) => `<span class="tag">${CAP_CORTO[k]}</span>`).join("")}${(p.ausencias || []).length ? `<span class="tag no">Ausencias</span>` : ""}</div></button>`).join("")}</div>`;
+        <div class="tags">${CAPS.filter(([k]) => p.caps[k]).map(([k]) => `<span class="tag">${CAP_CORTO[k]}</span>`).join("")}${p.caps.sinCompensar ? `<span class="tag no">Menos partes</span>` : ""}${(p.ausencias || []).length ? `<span class="tag no">Ausencias</span>` : ""}</div></button>`).join("")}</div>`;
     }).join("");
     document.querySelectorAll(".persona").forEach(b => b.onclick = () => editarPersona(per(b.dataset.id)));
   };
@@ -490,6 +490,7 @@ function editarPersona(p) {
     <label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="ha" ${p.activo ? "checked" : ""}> Activo</label></div>
     <datalist id="familias">${[...new Set(S.hermanos.map(x => x.familia).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join("")}</datalist>
     <div class="campo"><label>Puede hacer</label><div class="caps">${CAPS.map(([k, v]) => `<label><input type="checkbox" data-cap="${k}" ${p.caps[k] ? "checked" : ""}> ${v}</label>`).join("")}</div></div>
+    <div class="campo"><label><input type="checkbox" data-cap="sinCompensar" ${p.caps.sinCompensar ? "checked" : ""}> Menos partes a propósito</label><small class="muted">Si no puede hacer alguna parte, no se le compensa con más de las otras.</small></div>
     </fieldset>
     <div class="campo"><label>Ausencias (no se le asigna en esas fechas)</label><div id="aus">${(p.ausencias || []).map(a => filaAus(a)).join("")}</div><button type="button" class="btn peq" id="addAus">+ Ausencia</button></div>
     <div class="campo"><label>Notas</label><textarea id="hno" rows="2">${esc(p.notas)}</textarea></div></div>
@@ -686,6 +687,10 @@ function normalizar(o, enNube = false) {
   if (!o.migraciones.uweSinLector) {   // Uwe Bunk no lee (la vista no le alcanza)
     o.hermanos.forEach(h => { if (/^uwe bunk$/i.test(h.nombre.trim())) { delete h.caps.lector; delete h.caps.lectura; } });
     o.migraciones.uweSinLector = true;
+  }
+  if (!o.migraciones.sinCompensar) {   // Uwe Bunk y Jorge Gómez tienen menos partes a propósito
+    o.hermanos.forEach(h => { if (/^(uwe bunk|jorge g[oó]mez)$/i.test(h.nombre.trim())) h.caps.sinCompensar = true; });
+    o.migraciones.sinCompensar = true;
   }
   if (!o.migraciones.jorgeGomezLimitado) {   // Jorge Gómez (siervo): solo oración, perlas, ¿Qué dirías? y discurso
     o.hermanos.forEach(h => { if (/^jorge g[oó]mez$/i.test(h.nombre.trim())) h.caps = { oracion: true, perlas: true, auditorio: true, discurso: true }; });
