@@ -101,7 +101,8 @@
       }
     }
     const prom = {}, n = {};
-    for (const p of ctx.hermanos) { if (!p.activo) continue; const g = grupoDe(p); prom[g] = (prom[g] || 0) + ((H[p.id] || {}).rec || 0); n[g] = (n[g] || 0) + 1; }
+    // El promedio del grupo no cuenta a quienes tienen menos partes a propósito (caps.sinCompensar)
+    for (const p of ctx.hermanos) { if (!p.activo || (p.caps || {}).sinCompensar) continue; const g = grupoDe(p); prom[g] = (prom[g] || 0) + ((H[p.id] || {}).rec || 0); n[g] = (n[g] || 0) + 1; }
     for (const g in prom) prom[g] /= n[g];
     return { H, pares, prom };
   }
@@ -109,19 +110,22 @@
   /* ---------- Rotación equitativa por roles ----------
      Regla estricta: nadie repite un rol (presidir, conducir, Tesoros…) mientras otro que puede hacerlo
      lleve menos veces ese rol. Solo cuando todos lo hicieron se "da la vuelta" y se empieza de nuevo.
-     Cada parte rota entre todos los que pueden hacerla. Quien no hace un rol simplemente tiene menos partes:
-     no se le compensa con partes de otro tipo. El total del grupo solo desempata, con poco peso. */
+     Cada parte rota entre todos los que pueden hacerla. Entre ancianos y siervos, el total también se empareja:
+     a quien no puede hacer cierta parte se le compensa con más de las que sí puede (puede repetir un rol).
+     Excepción: quien está marcado "sin compensar" (caps.sinCompensar) se queda con menos partes a propósito. */
   const cuenta = (hist, id, tipo) => ((hist.H[id] || {}).rt || {})[tipo] || 0;
   const promedioTipo = (lista, tipo, hist) => lista.length ? lista.reduce((t, p) => t + cuenta(hist, p.id, tipo), 0) / lista.length : 0;
-  const PESOS = { rol: 100, total: 1.2, variedadRol: 0.4, descanso: 0.3, azar: 0.8, preferencia: 120, varonEnDemo: -1000, lectorSiervo: 6, lectorAnciano: -1000, parRepetido: 6 };
+  const PESOS = { rol: 100, total: 1.2, compensar: 60, variedadRol: 0.4, descanso: 0.3, azar: 0.8, preferencia: 120, varonEnDemo: -1000, lectorSiervo: 6, lectorAnciano: -1000, parRepetido: 6 };
 
   function puntaje(p, tipo, fecha, hist, pref, promTipo = 0, rand = Math.random) {
     const h = hist.H[p.id];
     const gapAll = h && h.ult ? Math.min(12, semanasEntre(h.ult, fecha)) : 12;
     const gapTipo = h && h.porTipo[tipo] ? Math.min(16, semanasEntre(h.porTipo[tipo], fecha)) : 16;
     const defTipo = promTipo - cuenta(hist, p.id, tipo);
-    const defTotal = (hist.prom[grupoDe(p)] || 0) - (h ? h.rec : 0);
-    let s = defTipo * PESOS.rol + defTotal * PESOS.total + gapTipo * PESOS.variedadRol + gapAll * PESOS.descanso + rand() * PESOS.azar;
+    const g = grupoDe(p), sinComp = !!(p.caps || {}).sinCompensar;
+    const defTotal = sinComp ? 0 : (hist.prom[g] || 0) - (h ? h.rec : 0);
+    const pesoTotal = (g === "anciano" || g === "siervo") ? PESOS.compensar : PESOS.total;
+    let s = defTipo * PESOS.rol + defTotal * pesoTotal + gapTipo * PESOS.variedadRol + gapAll * PESOS.descanso + rand() * PESOS.azar;
     if (pref && p.nom === pref) s += PESOS.preferencia;
     if (tipo === "demo" && p.sexo === "H") s += PESOS.varonEnDemo;      // los varones se reservan para lectura y discursos
     if (tipo === "lector") s += p.nom === "siervo" ? PESOS.lectorSiervo : p.nom === "anciano" ? PESOS.lectorAnciano : 0;

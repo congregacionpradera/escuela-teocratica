@@ -169,3 +169,17 @@ test("variedad: ningún anciano repite un rol hasta que todos los que pueden lo 
     assert.ok(Math.max(...v) - Math.min(...v) <= 1, `${rol}: ${v.join(",")}`);
   }
 });
+
+test("compensación: el siervo que no puede hacer ciertas partes queda parejo en total; el marcado 'sin compensar' no", () => {
+  const ctx = nuevoContexto(5);
+  const sv = ctx.hermanos.filter(h => h.activo && h.nom === "siervo");
+  const [lim, menos] = sv;
+  for (const k of ["tesoros", "lector", "consejero"]) { delete lim.caps[k]; delete menos.caps[k]; }
+  menos.caps.sinCompensar = true;
+  for (const m of ["2027-01", "2027-02"]) Motor.generarMes(ctx, m);
+  const R = conteo(ctx), tot = id => Object.values(R[id] || {}).reduce((a, b) => a + b, 0);
+  const otros = sv.filter(h => h !== lim && h !== menos).map(h => tot(h.id));
+  const prom = otros.reduce((a, b) => a + b, 0) / otros.length;
+  assert.ok(tot(lim.id) >= Math.floor(prom) - 1, `limitado ${tot(lim.id)} vs promedio ${prom}`);
+  assert.ok(tot(menos.id) < tot(lim.id), `sin compensar ${tot(menos.id)} < compensado ${tot(lim.id)}`);
+});
