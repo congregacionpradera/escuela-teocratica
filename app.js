@@ -181,31 +181,10 @@ V.programa = () => {
   enlazarMes();
   const cont = $("#sems");
   semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w)));
-  // Antes de armar el mes se pregunta qué semana es especial (visita, asamblea, Conmemoración): afecta solo esa semana
-  $("#gen").onclick = () => preguntarSemanas(mesSel, false, () => { mostrarAvisos(generarMes(mesSel, false)); refrescar(); toast("Asignaciones propuestas"); });
-  $("#regen").onclick = () => preguntarSemanas(mesSel, true, () => { mostrarAvisos(generarMes(mesSel, true)); refrescar(); });
+  $("#gen").onclick = () => { mostrarAvisos(generarMes(mesSel, false)); refrescar(); toast("Asignaciones propuestas"); };
+  $("#regen").onclick = () => { if (confirm("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
   function refrescar() { cont.innerHTML = ""; semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w))); }
 };
-/* Pregunta, semana por semana, si alguna es especial. La visita y la asamblea no vienen en la Guía,
-   así que se indican aquí; cada una afecta solo su semana. */
-function preguntarSemanas(mes, rehacer, seguir) {
-  const ws = semanas().filter(w => mesDe(w) === mes);
-  if (!ws.length) return seguir();
-  const d = $("#dlg");
-  d.innerHTML = `<header><h3>${rehacer ? "Rehacer" : "Proponer"} ${esc(nombreMes(mes))}</h3><div style="font-size:13px;opacity:.85">¿Alguna semana es especial? Marca solo la que corresponda; las demás quedan normales.</div></header><div class="cuerpo">
-    <div class="sem-tipos">${ws.map(w => `<label class="sem-tipo"><span>${esc(w.titulo)}</span><select data-id="${w.id}">${Object.entries(TIPO_SEMANA).map(([k, v]) => `<option value="${k}" ${(w.tipoSemana || "normal") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>`).join("")}</div>
-    ${rehacer ? `<p class="muted" style="margin:10px 0 0">Se recalcula todo el mes; solo se conservan las asignaciones fijadas con 🔒.</p>` : ""}
-  </div><footer><button class="btn" id="stNo">Cancelar</button><button class="btn prim" id="stOk">${rehacer ? "↻ Rehacer el mes" : "Proponer asignaciones"}</button></footer>`;
-  d.showModal();
-  $("#stNo", d).onclick = () => d.close();
-  $("#stOk", d).onclick = () => {
-    d.querySelectorAll("select[data-id]").forEach(sel => {
-      const w = ws.find(x => x.id === sel.dataset.id);
-      if ((w.tipoSemana || "normal") !== sel.value) S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: sel.value });
-    });
-    guardar(); d.close(); seguir();
-  };
-}
 function mostrarAvisos(av) { const d = $("#avisos"); if (d) d.innerHTML = av.length ? `<div class="aviso" style="margin-bottom:14px">${av.map(esc).join("<br>")}</div>` : ""; }
 
 function tarjetaSemana(w) {
@@ -236,7 +215,12 @@ function tarjetaSemana(w) {
   }
   if (w.tipoSemana === "visita") html += `<div class="sin-reunion">Visita del superintendente de circuito: el estudio bíblico se reemplaza por su discurso de servicio y no hay sala auxiliar.</div>`;
   el.innerHTML = html + "</div>";
-  el.querySelector(".tsem").onchange = e => { S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: e.target.value }); guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id))); };
+  // Al marcar una semana especial se confirma que afecta solo esa semana; las demás del mes siguen normales
+  el.querySelector(".tsem").onchange = e => {
+    const v = e.target.value;
+    if (v !== "normal" && !confirm(`¿Marcar solo la semana del ${w.titulo} como "${TIPO_SEMANA[v]}"?\n\nLas demás semanas del mes siguen normales.`)) { e.target.value = w.tipoSemana || "normal"; return; }
+    S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: v }); guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id)));
+  };
   const ed = el.querySelector(".edsem"); if (ed) ed.onclick = () => admin ? editarSemana(w) : pedirAdmin();
   el.querySelectorAll("select[data-k]").forEach(s => s.onchange = () => {
     const k = s.dataset.k, ay = s.dataset.ay === "1";
