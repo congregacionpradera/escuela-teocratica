@@ -1,7 +1,8 @@
 /* Progreso de los estudiantes · folleto "Seamos mejores lectores y maestros" (th)
  *
- * Cada parte de estudiante (lectura de la Biblia, demostraciones y discursos) trabaja una lección del folleto,
- * que la Guía de actividades indica ("th lección 11"). El consejero anota si el estudiante la logró
+ * Cada parte de estudiante trabaja una lección que indica la Guía de actividades:
+ *  - lectura de la Biblia y discursos: folleto "Seamos mejores lectores y maestros" ("th lección 11") → código 11
+ *  - demostraciones: folleto "Ame a las personas: haga discípulos" ("lmd lección 7 punto 4") → código 107 (100 + lección) El consejero anota si el estudiante la logró
  * y un consejo breve. Con eso, cada estudiante tiene su historial y la próxima vez sabe qué trabajó.
  *
  * Calificación: excelente, bueno o regular. Si la última parte no fue excelente, en la siguiente
@@ -22,11 +23,15 @@
     13: "Resaltar el valor práctico", 14: "Destacar los puntos principales", 15: "Hablar con convicción", 16: "Ser edificante y positivo",
     17: "Hablar con sencillez", 18: "Presentar información instructiva", 19: "Llegar al corazón", 20: "Hacer una buena conclusión"
   };
+  // Ame a las personas: haga discípulos (lmd)
+  const LMD = { 1: "Interés sincero", 2: "Naturalidad", 3: "Bondad", 4: "Humildad", 5: "Tacto", 6: "Valor",
+    7: "Constancia", 8: "Paciencia", 9: "Empatía", 10: "Sentido de compromiso", 11: "Sencillez", 12: "Franqueza" };
   const RESULTADO = { excelente: "Excelente", bueno: "Bueno", regular: "Regular" };
   // Anotaciones antiguas: "logrado" cuenta como excelente y "seguir" como regular
   const nivel = r => r === "logrado" ? "excelente" : r === "seguir" ? "regular" : (RESULTADO[r] ? r : "");
   const porRecordar = r => nivel(r) === "bueno" || nivel(r) === "regular";
-  const titulo = n => TH[n] ? `th ${n} · ${TH[n]}` : "";
+  // Código de lección: 1-20 = th; 101-112 = lmd (100 + lección)
+  const titulo = (n, punto) => n > 100 && LMD[n - 100] ? `lmd ${n - 100}${punto ? " punto " + punto : ""} · ${LMD[n - 100]}` : TH[n] ? `th ${n} · ${TH[n]}` : "";
   const esEstudiante = cap => cap === "lectura" || cap === "discurso" || cap === "demo";
 
   /* Lista ordenada de las partes de estudiante que ha tenido una persona (como estudiante, no como ayudante).
@@ -66,5 +71,5 @@
     return { logradas: [...logradas].sort((a, b) => a - b), total: 20, pendientes, recordar, ultimaConConsejo, proxima, partes: historial.length };
   }
 
-  return { TH, RESULTADO, nivel, porRecordar, recordatorio, titulo, esEstudiante, historialEstudiante, resumen };
+  return { TH, LMD, RESULTADO, nivel, porRecordar, recordatorio, titulo, esEstudiante, historialEstudiante, resumen };
 });

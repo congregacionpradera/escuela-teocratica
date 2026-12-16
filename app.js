@@ -254,7 +254,7 @@ function textoLeccion(id, w, c) {
   const n = leccionDe(w, c);
   const H = Lecciones.historialEstudiante(id, semanas(), S.asignaciones, S.progreso, casillasDe);
   const rec = Lecciones.recordatorio(H, w.fecha);
-  let t = n ? `\nLección: ${Lecciones.titulo(n)}` : "";
+  let t = n ? `\nLección: ${tituloLeccion(w, c)}` : "";
   if (rec) t += `\nRecuerde seguir trabajando también en: ${Lecciones.titulo(rec.leccion)}${rec.nota ? ". Consejo: " + rec.nota : ""}`;
   return t;
 }
@@ -263,11 +263,13 @@ const marcaNivel = r => r ? `<span class="niv niv-${r}" title="${Lecciones.RESUL
 const casillasDe = w => casillas(w);
 const progresoDe = (w, k) => ((S.progreso || {})[w.id] || {})[k] || {};
 function leccionDe(w, c) { return progresoDe(w, c.k).leccion || (c.parte && c.parte.leccion) || null; }
+// Título de la lección de una casilla, con el punto que indica la Guía (en las demostraciones)
+function tituloLeccion(w, c) { const n = leccionDe(w, c); return n ? Lecciones.titulo(n, c.parte && c.parte.leccion === n ? c.parte.punto : 0) : ""; }
 function lineaLeccion(w, c, a) {
   if (!Lecciones.esEstudiante(c.cap) || !a || !a.p) return "";
   const n = leccionDe(w, c), pr = progresoDe(w, c.k);
   const rec = Lecciones.recordatorio(Lecciones.historialEstudiante(a.p, semanas(), S.asignaciones, S.progreso, casillasDe), w.fecha);
-  return `<div class="lec">${marcaNivel(Lecciones.nivel(pr.resultado))}<span>${n ? esc(Lecciones.titulo(n)) : "Sin lección"}</span><button class="btn peq consejo" data-k="${c.k}">✎ Calificar</button></div>`
+  return `<div class="lec">${marcaNivel(Lecciones.nivel(pr.resultado))}<span>${n ? esc(tituloLeccion(w, c)) : "Sin lección"}</span><button class="btn peq consejo" data-k="${c.k}">✎ Calificar</button></div>`
     + (rec ? `<div class="lec rec">↩ Recordarle: ${esc(Lecciones.titulo(rec.leccion))} · ${Lecciones.RESULTADO[rec.resultado].toLowerCase()}${rec.nota ? ` · “${esc(rec.nota)}”` : ""}</div>` : "");
 }
 function abrirConsejo(w, k) {
@@ -276,9 +278,11 @@ function abrirConsejo(w, k) {
   const prev = Lecciones.historialEstudiante(a.p, semanas(), S.asignaciones, S.progreso, casillasDe).filter(h => h.fecha < w.fecha).slice(-3).reverse();
   const d = $("#dlg");
   d.innerHTML = `<header><h3>${esc(nom(a.p))}</h3><div style="font-size:13px;opacity:.85">${esc(w.titulo)} · ${esc(c.lbl)}${c.sala === "B" ? " · Sala auxiliar" : ""}</div></header><div class="cuerpo">
-    <div class="campo"><label>Lección del folleto <i>Seamos mejores lectores y maestros</i></label>
-      <select id="cLec"><option value="">— Sin lección —</option>${Object.entries(Lecciones.TH).map(([i, t]) => `<option value="${i}" ${+i === n ? "selected" : ""}>th ${i} · ${esc(t)}</option>`).join("")}</select>
-      ${c.parte && c.parte.leccion ? `<small class="muted">La Guía de actividades indica la lección ${c.parte.leccion}.</small>` : ""}</div>
+    <div class="campo"><label>Lección que trabaja</label>
+      <select id="cLec"><option value="">— Sin lección —</option>
+        <optgroup label="Ame a las personas: haga discípulos (lmd)">${Object.entries(Lecciones.LMD).map(([i, t]) => `<option value="${100 + +i}" ${100 + +i === n ? "selected" : ""}>lmd ${i} · ${esc(t)}</option>`).join("")}</optgroup>
+        <optgroup label="Seamos mejores lectores y maestros (th)">${Object.entries(Lecciones.TH).map(([i, t]) => `<option value="${i}" ${+i === n ? "selected" : ""}>th ${i} · ${esc(t)}</option>`).join("")}</optgroup></select>
+      ${c.parte && c.parte.leccion ? `<small class="muted">La Guía de actividades indica: ${esc(Lecciones.titulo(c.parte.leccion, c.parte.punto))}.</small>` : ""}</div>
     <div class="campo"><label>Calificación de la lección</label><div class="row">
       <label><input type="radio" name="cRes" value="" ${!pr.resultado ? "checked" : ""}> Aún no se ha presentado</label>
       ${Object.entries(Lecciones.RESULTADO).map(([v, t]) => `<label><input type="radio" name="cRes" value="${v}" ${Lecciones.nivel(pr.resultado) === v ? "checked" : ""}> ${ICONO[v]} ${t}</label>`).join("")}</div>
@@ -300,7 +304,7 @@ function abrirConsejo(w, k) {
 
 /* Pestaña Estudiantes: el progreso de cada uno */
 V.estudiantes = () => {
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Estudiantes</h2><p>Qué lección del folleto <i>Seamos mejores lectores y maestros</i> trabajó cada uno y cómo le fue: excelente, bueno o regular. Si no fue excelente, se le recuerda en su próxima parte.</p></div>
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Estudiantes</h2><p>Qué lección trabajó cada uno (folletos <i>Seamos mejores lectores y maestros</i> y <i>Ame a las personas</i>) y cómo le fue: excelente, bueno o regular. Si no fue excelente, se le recuerda en su próxima parte.</p></div>
   <div class="spacer"></div><select id="fe"><option value="">Todos</option><option value="varon">Varones</option><option value="hermana">Hermanas</option><option value="siervo">Siervos ministeriales</option></select><input type="text" id="buscaE" placeholder="Buscar"></div><div class="estudiantes" id="est"></div>`;
   const hoy = new Date().toISOString().slice(0, 10);
   const dibujar = () => {
@@ -322,7 +326,7 @@ V.estudiantes = () => {
 function fichaEstudiante(id) {
   const H = Lecciones.historialEstudiante(id, semanas(), S.asignaciones, S.progreso, casillasDe), R = Lecciones.resumen(H, new Date().toISOString().slice(0, 10));
   const d = $("#dlg");
-  d.innerHTML = `<header><h3>${esc(nom(id))}</h3><div style="font-size:13px;opacity:.85">${R.logradas.length} de 20 lecciones en excelente</div></header><div class="cuerpo">
+  d.innerHTML = `<header><h3>${esc(nom(id))}</h3><div style="font-size:13px;opacity:.85">${R.logradas.length} lecciones en excelente</div></header><div class="cuerpo">
     <div class="th-grid">${Object.keys(Lecciones.TH).map(n => `<span class="th ${R.logradas.includes(+n) ? "ok" : R.pendientes.includes(+n) ? "seg" : ""}" title="${esc(Lecciones.TH[n])}">${n}</span>`).join("")}</div>
     ${H.length ? `<table class="tabla" style="margin-top:12px"><tr><th>Semana</th><th>Parte</th><th>Lección</th><th>Resultado</th><th>Consejo</th></tr>${H.map(h => `<tr><td>${esc(h.titulo)}</td><td>${esc(h.parte ? h.parte.titulo : "")}</td><td>${h.leccion ? esc(Lecciones.titulo(h.leccion)) : "—"}</td><td>${marcaNivel(h.resultado) || "—"}</td><td class="muted">${esc(h.nota)}</td></tr>`).join("")}</table>` : `<p class="muted">Todavía no tiene partes de estudiante.</p>`}
   </div><footer><button class="btn prim" id="fOk">Cerrar</button></footer>`;
