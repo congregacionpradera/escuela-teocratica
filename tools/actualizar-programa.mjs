@@ -60,8 +60,9 @@ export function leerSemana(html, url) {
       ultima.min = +mm[1];
       const resto = e.t.replace(/^\([^)]*\)\s*/, "");
       const p = ultima, tit = p.titulo.toLowerCase();
-      // Lección del folleto Seamos mejores lectores y maestros (th) que trabaja el estudiante
-      const lec = resto.match(/\bth\s+lecci[oó]n\s+(\d{1,2})/i); if (lec) p.leccion = +lec[1];
+      // Lección que trabaja el estudiante: th (Seamos mejores lectores y maestros) o lmd (Ame a las personas), con su punto
+      const lec = resto.match(/\b(th|lmd)\s+lecci[oó]n\s+(\d{1,2})(?:\s+punto\s+(\d{1,2}))?/i);
+      if (lec) { p.leccion = (lec[1].toLowerCase() === "lmd" ? 100 : 0) + +lec[2]; if (lec[3]) p.punto = +lec[3]; }
       if (p.sec === "T") {
         p.tipo = /perlas/.test(tit) ? "perlas" : /lectura de la biblia/.test(tit) ? "lectura" : "tesoros";
         if (p.tipo === "lectura") { const r = resto.match(/^([^()]+?)\s*\(/); if (r) p.ref = r[1].replace(/\.$/, "").trim(); }

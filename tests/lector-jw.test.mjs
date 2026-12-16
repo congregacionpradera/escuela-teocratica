@@ -25,7 +25,7 @@ const muestra = `
 <h3 class="du-color--gold-700" id="p12">4. Hagamos discípulos</h3>
 <p id="p13">(2 mins.) Discurso a cargo del presidente de la reunión.</p>
 <h3 class="du-color--gold-700" id="p14">5. Empecemos conversaciones</h3>
-<p id="p15">(3 mins.) PREDICACIÓN INFORMAL. Habla de un tema.</p>
+<p id="p15">(3 mins.) PREDICACIÓN INFORMAL. Habla de un tema. (lmd lección 7 punto 4).</p>
 <h3 class="du-color--gold-700" id="p16">6. ¿Qué dirías?</h3>
 <p id="p17">(5 mins.) Análisis con el auditorio. DE CASA EN CASA.</p>
 <h3 class="du-color--gold-700" id="p18">7. Discurso</h3>
@@ -51,6 +51,8 @@ test("lee una semana completa de la Guía de actividades", () => {
   assert.equal(p[3].leccion, 5, "la lectura trae la lección th 5");
   assert.equal(p[7].leccion, 7, "el discurso trae la lección th 7");
   assert.equal(p[1].leccion, undefined);
+  assert.equal(p[5].leccion, 107, "la demostración trae lmd lección 7");
+  assert.equal(p[5].punto, 4, "…y su punto 4");
   assert.equal(p[5].familia, true, "en Empecemos conversaciones el ayudante puede ser de la familia");
   assert.equal(p[5].amb, "Predicación informal");
   assert.equal(p[9].ref, "gwt libro 26 párrs. 1-6");

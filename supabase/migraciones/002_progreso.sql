@@ -4,7 +4,7 @@ create table if not exists progreso (
   congregacion_id  uuid not null references congregaciones(id) on delete cascade,
   semana_id        text not null,
   casilla          text not null,
-  leccion          smallint check (leccion between 1 and 20),
+  leccion          smallint check (leccion between 1 and 20 or leccion between 101 and 112),
   resultado        text check (resultado in ('excelente','bueno','regular','logrado','seguir')),
   nota             text not null default '',
   actualizado_por  uuid default auth.uid(),
