@@ -233,3 +233,9 @@ body.solo-lectura .lec .consejo{display:none}
 .sem-tipos{display:grid;gap:8px}
 .sem-tipo{display:grid;grid-template-columns:1fr minmax(0,260px);gap:10px;align-items:center;font-size:14px}
 @media (max-width:520px){.sem-tipo{grid-template-columns:1fr}}
+
+/* Colores fijos: así el modo oscuro del celular no deja listas blancas con letra blanca */
+:root{color-scheme:only light}
+dialog{background:#fff;color:var(--tinta)}
+input,select,textarea{color:var(--tinta);background-color:#fff}
+select option,select optgroup{color:var(--tinta);background:#fff}
