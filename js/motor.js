@@ -137,6 +137,7 @@
   /* Llena las casillas de una semana. Respeta lo fijado (lock) y, si soloVacias, lo ya asignado.
      Modifica ctx.asignaciones[w.id] y devuelve la lista de avisos. */
   function generarSemana(ctx, w, soloVacias = true) {
+    if (w.enBlanco) return [];   // semana dejada en blanco a propósito: no se asigna automáticamente
     const rand = ctx.rand || Math.random;
     const A = (ctx.asignaciones[w.id] = ctx.asignaciones[w.id] || {});
     const L = casillas(w, ctx.ajustes);

@@ -197,6 +197,31 @@ V.programa = () => {
   $("#regen").onclick = async () => { if (await confirmar("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.", "↻ Rehacer el mes")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
   function refrescar() { cont.innerHTML = ""; semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w))); }
 };
+/* Semana especial: elegir cuál semana del mes es y qué hacer con ella */
+function semanaEspecial(w0, tipo) {
+  const ws = semanas().filter(w => mesDe(w) === mesDe(w0));
+  const auto = tipo === "visita" ? "Ajustarla sola (el estudio pasa a ser el discurso del superintendente y no hay sala auxiliar)" : "Sin reunión: se quitan sus asignaciones";
+  const d = $("#dlg");
+  d.innerHTML = `<header><h3>${esc(TIPO_SEMANA[tipo])}</h3><div style="font-size:13px;opacity:.85">Afecta solo la semana que elijas; las demás siguen normales.</div></header><div class="cuerpo">
+    <div class="campo"><label>¿Qué semana es?</label><div class="sem-tipos">${ws.map(w => `<label class="opc"><input type="radio" name="seEs" value="${w.id}" ${w.id === w0.id ? "checked" : ""}> ${esc(w.titulo)}${w.tipoSemana && w.tipoSemana !== "normal" ? ` <small class="muted">(${esc(TIPO_SEMANA[w.tipoSemana])})</small>` : ""}</label>`).join("")}</div></div>
+    <div class="campo"><label>¿Qué hacemos con esa semana?</label><div class="sem-tipos">
+      <label class="opc"><input type="radio" name="seHacer" value="auto" checked> ${auto}</label>
+      <label class="opc"><input type="radio" name="seHacer" value="blanco"> Dejarla en blanco (sin asignaciones, para llenarla después)</label>
+      <label class="opc"><input type="radio" name="seHacer" value="editar"> Editarla a mano (cambiar las partes de la semana)</label></div></div>
+  </div><footer><button class="btn" id="seNo">Cancelar</button><button class="btn prim" id="seOk">Guardar</button></footer>`;
+  d.showModal();
+  $("#seNo", d).onclick = () => d.close();
+  $("#seOk", d).onclick = () => {
+    const id = d.querySelector("input[name=seEs]:checked").value, hacer = d.querySelector("input[name=seHacer]:checked").value;
+    S.semanas[id] = Object.assign(S.semanas[id] || {}, { tipoSemana: tipo, enBlanco: hacer === "blanco" });
+    const sinReunion = tipo === "asamblea" || tipo === "conmemoracion";
+    if (hacer === "blanco" || sinReunion) delete S.asignaciones[id];
+    else if (hacer === "auto") mostrarAvisos(Motor.generarSemana(ctxMotor(), semanas().find(x => x.id === id), false));
+    guardar(); d.close(); render();
+    if (hacer === "editar") editarSemana(semanas().find(x => x.id === id));
+    toast(`${TIPO_SEMANA[tipo]}: semana del ${semanas().find(x => x.id === id).titulo}`);
+  };
+}
 function mostrarAvisos(av) { const d = $("#avisos"); if (d) d.innerHTML = av.length ? `<div class="aviso" style="margin-bottom:14px">${av.map(esc).join("<br>")}</div>` : ""; }
 
 function tarjetaSemana(w) {
@@ -208,6 +233,7 @@ function tarjetaSemana(w) {
     <select class="tsem">${Object.entries(TIPO_SEMANA).map(([k, v]) => `<option value="${k}" ${w.tipoSemana === k ? "selected" : ""}>${v}</option>`).join("")}</select>
     ${admin ? `<button class="btn peq edsem">Editar partes</button>` : ""}</div><div class="semana-cuerpo">`;
   if (!hayReunion(w)) html += `<div class="sin-reunion">No hay reunión de entre semana esta semana.</div>`;
+  else if (w.enBlanco) html += `<div class="sin-reunion">Semana en blanco: no se asigna automáticamente. Puedes llenarla a mano o <button class="btn peq volver-asignar">asignarla automáticamente</button></div>`;
   let secAct = "";
   const grupos = []; // agrupar por parte para mostrar sala principal y auxiliar en la misma fila
   for (const c of L) {
@@ -227,11 +253,16 @@ function tarjetaSemana(w) {
   }
   if (w.tipoSemana === "visita") html += `<div class="sin-reunion">Visita del superintendente de circuito: el estudio bíblico se reemplaza por su discurso de servicio y no hay sala auxiliar.</div>`;
   el.innerHTML = html + "</div>";
-  // Al marcar una semana especial se confirma que afecta solo esa semana; las demás del mes siguen normales
-  el.querySelector(".tsem").onchange = async e => {
+  // Al marcar una semana especial se elige qué semana es y qué hacer con ella; las demás del mes siguen normales
+  el.querySelector(".tsem").onchange = e => {
     const v = e.target.value;
-    if (v !== "normal" && !await confirmar(`¿Marcar solo la semana del ${w.titulo} como "${TIPO_SEMANA[v]}"?\n\nLas demás semanas del mes siguen normales.`, "Sí, solo esta semana")) { e.target.value = w.tipoSemana || "normal"; return; }
-    S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: v }); guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id)));
+    if (v === "normal") { S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: "normal", enBlanco: false }); guardar(); render(); return; }
+    e.target.value = w.tipoSemana || "normal";
+    semanaEspecial(w, v);
+  };
+  const vb = el.querySelector(".volver-asignar"); if (vb) vb.onclick = () => {
+    S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { enBlanco: false }); guardar();
+    mostrarAvisos(Motor.generarSemana(ctxMotor(), semanas().find(x => x.id === w.id), true)); guardar(); render();
   };
   const ed = el.querySelector(".edsem"); if (ed) ed.onclick = () => admin ? editarSemana(w) : pedirAdmin();
   el.querySelectorAll("select[data-k]").forEach(s => s.onchange = () => {
