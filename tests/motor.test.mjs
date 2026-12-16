@@ -183,3 +183,13 @@ test("compensación: el siervo que no puede hacer ciertas partes queda parejo en
   assert.ok(tot(lim.id) >= Math.floor(prom) - 1, `limitado ${tot(lim.id)} vs promedio ${prom}`);
   assert.ok(tot(menos.id) < tot(lim.id), `sin compensar ${tot(menos.id)} < compensado ${tot(lim.id)}`);
 });
+
+test("lecciones: siempre se toman de la Guía, aunque la semana se haya editado a mano", () => {
+  const auto = [{ id: "2027-01-04", fecha: "2027-01-04", partes: [{ n: 3, tipo: "lectura", leccion: 11 }, { n: 4, tipo: "demo", leccion: 107, punto: 4 }] }];
+  const locales = { "2027-01-04": { tipoSemana: "visita", partes: [{ n: 3, tipo: "lectura", titulo: "Lectura" }, { n: 4, tipo: "demo", titulo: "Revisita" }] } };
+  const [w] = Motor.combinarSemanas(auto, [], locales);
+  assert.equal(w.tipoSemana, "visita");
+  assert.equal(w.partes[0].leccion, 11);
+  assert.equal(w.partes[1].leccion, 107);
+  assert.equal(w.partes[1].punto, 4);
+});
