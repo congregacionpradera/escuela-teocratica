@@ -1,5 +1,5 @@
 // Generado automáticamente desde la Guía de actividades (jw.org). No editar a mano.
-// Última revisión: 2026-12-13
+// Última revisión: 2026-12-16
 window.PROGRAMA_AUTO = [
  {
   "id": "2027-01-04",
@@ -42,6 +42,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 3,
+    "leccion": 107,
+    "punto": 4,
     "amb": "De casa en casa"
    },
    {
@@ -50,6 +52,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 108,
+    "punto": 3,
     "amb": "Predicación informal"
    },
    {
@@ -119,6 +123,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 101,
+    "punto": 3,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -128,6 +134,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 109,
+    "punto": 5,
     "amb": "Predicación informal"
    },
    {
@@ -199,6 +207,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 102,
+    "punto": 5,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -208,6 +218,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 108,
+    "punto": 4,
     "amb": "De casa en casa"
    },
    {
@@ -292,14 +304,18 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 3
+    "min": 3,
+    "leccion": 111,
+    "punto": 3
    },
    {
     "n": 7,
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 4
+    "min": 4,
+    "leccion": 111,
+    "punto": 3
    },
    {
     "n": 8,
@@ -368,6 +384,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 2,
+    "leccion": 109,
+    "punto": 5,
     "amb": "De casa en casa"
    },
    {
@@ -437,6 +455,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 104,
+    "punto": 5,
     "familia": true,
     "amb": "Predicación pública"
    },
@@ -446,6 +466,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 108,
+    "punto": 3,
     "amb": "De casa en casa"
    },
    {
@@ -517,6 +539,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 101,
+    "punto": 5,
     "familia": true,
     "amb": "De casa en casa"
    },
@@ -526,6 +550,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 109,
+    "punto": 5,
     "amb": "Predicación informal"
    },
    {
@@ -609,14 +635,18 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 3
+    "min": 3,
+    "leccion": 111,
+    "punto": 4
    },
    {
     "n": 7,
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 4
+    "min": 4,
+    "leccion": 111,
+    "punto": 4
    },
    {
     "n": 8,
@@ -685,6 +715,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 1,
+    "leccion": 103,
+    "punto": 4,
     "familia": true,
     "amb": "De casa en casa"
    },
@@ -694,6 +726,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 104,
+    "punto": 3,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -703,6 +737,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 105,
+    "punto": 3,
     "familia": true,
     "amb": "Predicación pública"
    },
@@ -712,6 +748,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 109,
+    "punto": 3,
     "amb": "De casa en casa"
    },
    {
@@ -773,6 +811,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 102,
+    "punto": 3,
     "familia": true,
     "amb": "De casa en casa"
    },
@@ -782,6 +822,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 4,
+    "leccion": 104,
+    "punto": 3,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -861,6 +903,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 106,
+    "punto": 4,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -870,6 +914,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 109,
+    "punto": 3,
     "amb": "De casa en casa"
    },
    {
@@ -878,6 +924,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 5,
+    "leccion": 107,
+    "punto": 4,
     "amb": "Predicación informal"
    },
    {
@@ -956,6 +1004,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 104,
+    "punto": 4,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -965,6 +1015,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 4,
+    "leccion": 108,
+    "punto": 3,
     "amb": "De casa en casa"
    },
    {
@@ -973,6 +1025,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Hagamos revisitas",
     "min": 5,
+    "leccion": 109,
+    "punto": 5,
     "amb": "De casa en casa"
    },
    {
@@ -1048,14 +1102,18 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 3
+    "min": 3,
+    "leccion": 111,
+    "punto": 5
    },
    {
     "n": 7,
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 3
+    "min": 3,
+    "leccion": 111,
+    "punto": 5
    },
    {
     "n": 8,
@@ -1116,6 +1174,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 102,
+    "punto": 4,
     "familia": true,
     "amb": "Predicación informal"
    },
@@ -1194,6 +1254,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 4,
+    "leccion": 101,
+    "punto": 3,
     "familia": true,
     "amb": "De casa en casa"
    },
@@ -1203,6 +1265,8 @@ window.PROGRAMA_AUTO = [
     "tipo": "demo",
     "titulo": "Empecemos conversaciones",
     "min": 3,
+    "leccion": 102,
+    "punto": 5,
     "familia": true,
     "amb": "De casa en casa"
    },
@@ -1288,14 +1352,18 @@ window.PROGRAMA_AUTO = [
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 4
+    "min": 4,
+    "leccion": 112,
+    "punto": 3
    },
    {
     "n": 7,
     "sec": "M",
     "tipo": "demo",
     "titulo": "Hagamos discípulos",
-    "min": 4
+    "min": 4,
+    "leccion": 112,
+    "punto": 3
    },
    {
     "n": 8,
