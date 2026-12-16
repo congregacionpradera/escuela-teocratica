@@ -230,3 +230,6 @@ body.solo-lectura .lec .consejo{display:none}
 .h-bar b{border-radius:2px}
 .hoja-caja{display:grid;justify-items:center;gap:8px;width:100%}
 @media print{.hoja-caja{display:block}}
+.sem-tipos{display:grid;gap:8px}
+.sem-tipo{display:grid;grid-template-columns:1fr minmax(0,260px);gap:10px;align-items:center;font-size:14px}
+@media (max-width:520px){.sem-tipo{grid-template-columns:1fr}}
