@@ -169,6 +169,18 @@ function selectorMes() {
 }
 function enlazarMes() { const s = $("#mes"); if (s) s.onchange = () => { mesSel = s.value; render(); }; }
 
+/* Confirmación dentro de la app (algunos lugares, como el panel, no muestran confirm() del navegador) */
+function confirmar(texto, ok = "Sí", no = "Cancelar") {
+  return new Promise(res => {
+    let d = document.getElementById("conf");
+    if (!d) { d = document.createElement("dialog"); d.id = "conf"; document.body.append(d); }
+    d.innerHTML = `<div class="cuerpo" style="white-space:pre-line;font-size:15px">${esc(texto)}</div><footer><button class="btn" data-r="0">${esc(no)}</button><button class="btn prim" data-r="1">${esc(ok)}</button></footer>`;
+    let r = false;
+    d.querySelectorAll("button[data-r]").forEach(b => b.onclick = () => { r = b.dataset.r === "1"; d.close(); });
+    d.onclose = () => res(r);
+    d.showModal();
+  });
+}
 /* Programa */
 V.programa = () => {
   const ws = semanas().filter(w => mesDe(w) === mesSel || !mesSel);
@@ -182,7 +194,7 @@ V.programa = () => {
   const cont = $("#sems");
   semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w)));
   $("#gen").onclick = () => { mostrarAvisos(generarMes(mesSel, false)); refrescar(); toast("Asignaciones propuestas"); };
-  $("#regen").onclick = () => { if (confirm("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
+  $("#regen").onclick = async () => { if (await confirmar("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.", "↻ Rehacer el mes")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
   function refrescar() { cont.innerHTML = ""; semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w))); }
 };
 function mostrarAvisos(av) { const d = $("#avisos"); if (d) d.innerHTML = av.length ? `<div class="aviso" style="margin-bottom:14px">${av.map(esc).join("<br>")}</div>` : ""; }
@@ -216,9 +228,9 @@ function tarjetaSemana(w) {
   if (w.tipoSemana === "visita") html += `<div class="sin-reunion">Visita del superintendente de circuito: el estudio bíblico se reemplaza por su discurso de servicio y no hay sala auxiliar.</div>`;
   el.innerHTML = html + "</div>";
   // Al marcar una semana especial se confirma que afecta solo esa semana; las demás del mes siguen normales
-  el.querySelector(".tsem").onchange = e => {
+  el.querySelector(".tsem").onchange = async e => {
     const v = e.target.value;
-    if (v !== "normal" && !confirm(`¿Marcar solo la semana del ${w.titulo} como "${TIPO_SEMANA[v]}"?\n\nLas demás semanas del mes siguen normales.`)) { e.target.value = w.tipoSemana || "normal"; return; }
+    if (v !== "normal" && !await confirmar(`¿Marcar solo la semana del ${w.titulo} como "${TIPO_SEMANA[v]}"?\n\nLas demás semanas del mes siguen normales.`, "Sí, solo esta semana")) { e.target.value = w.tipoSemana || "normal"; return; }
     S.semanas[w.id] = Object.assign(S.semanas[w.id] || {}, { tipoSemana: v }); guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id)));
   };
   const ed = el.querySelector(".edsem"); if (ed) ed.onclick = () => admin ? editarSemana(w) : pedirAdmin();
@@ -365,7 +377,7 @@ function editarSemana(w) {
   conQuitar();
   $("#addp", d).onclick = () => { $("#ep", d).insertAdjacentHTML("beforeend", fila({ n: d.querySelectorAll(".ed-parte").length + 1, sec: "V", tipo: "vida", titulo: "", min: 15 })); conQuitar(); };
   $("#cancel", d).onclick = () => d.close();
-  if (!nueva) $("#borrar", d).onclick = () => { if (confirm("¿Volver al programa original de esta semana?")) { delete S.semanas[w.id]; guardar(); d.close(); render(); } };
+  if (!nueva) $("#borrar", d).onclick = async () => { if (await confirmar("¿Volver al programa original de esta semana?")) { delete S.semanas[w.id]; guardar(); d.close(); render(); } };
   $("#ok", d).onclick = () => {
     const f = $("#ef", d).value; if (!f) return alert("Escribe la fecha del lunes de la semana.");
     const partes = [...d.querySelectorAll(".ed-parte")].map(r => { const o = {}; r.querySelectorAll("[data-f]").forEach(i => o[i.dataset.f] = i.value); return { n: +o.n, sec: o.sec, tipo: o.tipo, titulo: o.titulo, min: +o.min, amb: o.amb || undefined, ref: o.ref || undefined, familia: !!o.familia }; });
@@ -535,7 +547,7 @@ function editarPersona(p) {
   const conQ = () => d.querySelectorAll(".qa").forEach(b => b.onclick = () => b.parentElement.remove()); conQ();
   $("#addAus", d).onclick = () => { $("#aus", d).insertAdjacentHTML("beforeend", filaAus({ desde: "", hasta: "" })); conQ(); };
   $("#cancel", d).onclick = () => d.close();
-  if (!nuevo && admin) $("#del", d).onclick = () => { if (confirm(`¿Eliminar a ${p.nombre}? Si solo dejó de asistir, mejor desmarca “Activo”.`)) { S.hermanos = S.hermanos.filter(x => x.id !== p.id); guardar(); d.close(); render(); } };
+  if (!nuevo && admin) $("#del", d).onclick = async () => { if (await confirmar(`¿Eliminar a ${p.nombre}? Si solo dejó de asistir, mejor desmarca “Activo”.`, "Eliminar")) { S.hermanos = S.hermanos.filter(x => x.id !== p.id); guardar(); d.close(); render(); } };
   $("#ok", d).onclick = () => {
     if (!admin) {
       const o = { ...per(p.id), notas: $("#hno", d).value, ausencias: [...d.querySelectorAll(".fa")].map(r => ({ desde: r.querySelector(".d").value, hasta: r.querySelector(".h").value })).filter(a => a.desde) };
@@ -670,14 +682,14 @@ V.ajustes = () => {
     S.actualizado = new Date().toISOString(); guardar();
     bajar(await cifrar(S, c), "congregacion.enc.json"); toast("Archivo cifrado descargado");
   };
-  if (!NUBE) $("#aj-json").onclick = () => { if (confirm("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.")) bajar(S, "respaldo-escuela-pradera.json"); };
+  if (!NUBE) $("#aj-json").onclick = async () => { if (await confirmar("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.", "Descargar")) bajar(S, "respaldo-escuela-pradera.json"); };
   if (admin && !NUBE) $("#aj-imp").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o.hermanos) throw 0; S = normalizar(o); guardar(); render(); toast("Respaldo cargado"); } catch { alert("Ese archivo no es un respaldo válido."); } };
   if (!NUBE) $("#aj-rel").onclick = async () => {
-    if (!confirm("Se reemplazará lo que hay en este dispositivo por la versión publicada en GitHub. ¿Continuar?")) return;
+    if (!await confirmar("Se reemplazará lo que hay en este dispositivo por la versión publicada en GitHub. ¿Continuar?")) return;
     const c = prompt("Clave:"); if (!c) return;
     try { const f = await (await fetch("data/congregacion.enc.json?t=" + Date.now())).json(); S = normalizar(await descifrar(f, c)); guardar(); render(); toast("Versión de GitHub cargada"); } catch { alert("No se pudo: revisa la clave o la conexión."); }
   };
-  $("#aj-salir").onclick = () => { if (NUBE) { NUBE.cerrarSesion(); localStorage.removeItem(LS); location.reload(); return; } if (confirm("Se borrarán los datos guardados en este dispositivo (descarga antes el archivo cifrado si hiciste cambios). ¿Cerrar sesión?")) { localStorage.removeItem(LS); localStorage.removeItem(LS_REC); location.reload(); } };
+  $("#aj-salir").onclick = async () => { if (NUBE) { NUBE.cerrarSesion(); localStorage.removeItem(LS); location.reload(); return; } if (await confirmar("Se borrarán los datos guardados en este dispositivo (descarga antes el archivo cifrado si hiciste cambios). ¿Cerrar sesión?")) { localStorage.removeItem(LS); localStorage.removeItem(LS_REC); location.reload(); } };
 };
 
 /* ---------- Ajustes en modo nube ---------- */
@@ -693,7 +705,7 @@ function seccionNube() {
 }
 function enlazarNube() {
   const bajar = (obj, nombre) => { const u = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" })); const l = document.createElement("a"); l.href = u; l.download = nombre; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1e3); };
-  $("#aj-json").onclick = () => { if (confirm("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.")) bajar(S, "respaldo-escuela-pradera.json"); };
+  $("#aj-json").onclick = async () => { if (await confirmar("Este archivo tiene los nombres sin protección. Guárdalo en un lugar privado.", "Descargar")) bajar(S, "respaldo-escuela-pradera.json"); };
   $("#aj-recargar").onclick = () => recargarDeNube(true).then(() => toast("Datos al día")).catch(e => toast(e.message));
   const r = $("#aj-registro"); if (r) r.onclick = async () => {
     $("#registro").innerHTML = `<p class="muted">Cargando…</p>`;
