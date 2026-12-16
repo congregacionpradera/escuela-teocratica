@@ -239,3 +239,5 @@ body.solo-lectura .lec .consejo{display:none}
 dialog{background:#fff;color:var(--tinta)}
 input,select,textarea{color:var(--tinta);background-color:#fff}
 select option,select optgroup{color:var(--tinta);background:#fff}
+.opc{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35;cursor:pointer}
+.opc input{margin-top:3px}
