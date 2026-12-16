@@ -27,13 +27,15 @@
   function combinarSemanas(auto = [], base = [], locales = {}) {
     const m = new Map();
     auto.forEach(w => m.set(w.id, JSON.parse(JSON.stringify(w))));
-    base.forEach(w => {
-      const b = JSON.parse(JSON.stringify(w)), a = m.get(w.id);
-      // Las semanas cargadas a mano conservan la lección (th) que trae la Guía leída de jw.org
-      if (a) for (const p of b.partes || []) { const q = (a.partes || []).find(x => x.n === p.n); if (q && q.leccion && !p.leccion) { p.leccion = q.leccion; if (q.punto) p.punto = q.punto; } }
-      m.set(w.id, b);
-    });
-    Object.entries(locales || {}).forEach(([id, w]) => m.set(id, Object.assign(m.get(id) || {}, w)));
+    // Las lecciones (th y lmd, con su punto) siempre salen de la Guía leída de jw.org,
+    // aunque la semana se haya cargado o editado a mano
+    const conLecciones = (w, guia) => {
+      if (guia) for (const p of w.partes || []) { const q = (guia.partes || []).find(x => x.n === p.n); if (q && q.leccion) { p.leccion = q.leccion; if (q.punto) p.punto = q.punto; else delete p.punto; } }
+      return w;
+    };
+    const guia = new Map(auto.map(w => [w.id, w]));
+    base.forEach(w => m.set(w.id, conLecciones(JSON.parse(JSON.stringify(w)), guia.get(w.id))));
+    Object.entries(locales || {}).forEach(([id, w]) => m.set(id, conLecciones(Object.assign(m.get(id) || {}, JSON.parse(JSON.stringify(w))), guia.get(id))));
     return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
   }
   const hayReunion = w => !["asamblea", "conmemoracion"].includes(w.tipoSemana);
