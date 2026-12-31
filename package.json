@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check app.js && node --check js/motor.js && node --check tools/actualizar-programa.mjs",
+    "check": "node --check app.js && node --check js/motor.js && node --check js/datos.js && node --check js/solicitudes.js && node --check tools/actualizar-programa.mjs",
     "programa": "node tools/actualizar-programa.mjs"
   },
   "engines": { "node": ">=20" }

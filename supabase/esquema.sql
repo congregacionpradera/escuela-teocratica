@@ -201,3 +201,65 @@ drop trigger if exists auditoria_progreso on progreso;
 create trigger auditoria_progreso after insert or update or delete on progreso for each row execute function registrar_cambio();
 drop trigger if exists fecha_progreso on progreso;
 create trigger fecha_progreso before update on progreso for each row execute function marcar_actualizado();
+
+-- ---------- Lo que el equipo puede hacer sin ser administrador (también en migraciones/005_modo_administrador.sql) ----------
+-- Anotar ausencias y notas de un hermano, sin poder cambiar su nombramiento ni lo que puede hacer
+create or replace function guardar_ausencias(p_hermano text, p_ausencias jsonb, p_notas text) returns void
+  language plpgsql security definer set search_path = public as
+$$
+begin
+  if coalesce(mi_rol(), '') not in ('admin','superintendente') then
+    raise exception 'permission denied: solo el equipo puede anotar ausencias' using errcode = '42501';
+  end if;
+  if p_ausencias is null or jsonb_typeof(p_ausencias) <> 'array' then raise exception 'ausencias no válidas'; end if;
+  update hermanos set ausencias = p_ausencias, notas = coalesce(p_notas, '')
+   where id = p_hermano and congregacion_id = mi_congregacion();
+  if not found then raise exception 'no existe ese hermano'; end if;
+end
+$$;
+-- Proteger un mes. Quitar la protección cambia los ajustes, y eso solo lo hace el administrador
+create or replace function proteger_mes(p_mes text) returns void
+  language plpgsql security definer set search_path = public as
+$$
+begin
+  if coalesce(mi_rol(), '') not in ('admin','superintendente') then
+    raise exception 'permission denied: solo el equipo puede proteger un mes' using errcode = '42501';
+  end if;
+  if p_mes is null or p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'mes no válido'; end if;
+  update congregaciones
+     set ajustes = jsonb_set(ajustes, '{mesesFijos}', coalesce(ajustes->'mesesFijos', '[]'::jsonb) || to_jsonb(p_mes))
+   where id = mi_congregacion() and not coalesce(ajustes->'mesesFijos', '[]'::jsonb) ? p_mes;
+end
+$$;
+revoke execute on function guardar_ausencias(text, jsonb, text), proteger_mes(text) from public;
+grant execute on function guardar_ausencias(text, jsonb, text), proteger_mes(text) to authenticated;
+
+-- Solicitudes: el equipo pide un cambio y el administrador lo aprueba o lo rechaza
+create table if not exists solicitudes (
+  id               uuid primary key default gen_random_uuid(),
+  congregacion_id  uuid not null references congregaciones(id) on delete cascade,
+  tipo             text not null check (tipo in ('agregar','cambiar','quitar','ajustes')),
+  clave            text not null,
+  nombre           text not null default '',
+  antes            jsonb not null default '{}'::jsonb,
+  datos            jsonb not null default '{}'::jsonb,
+  pide             text not null check (length(trim(pide)) between 1 and 80),
+  motivo           text not null default '' check (length(motivo) <= 500),
+  estado           text not null default 'pendiente' check (estado in ('pendiente','aprobada','rechazada')),
+  pedida_por       uuid default auth.uid(),
+  creada_en        timestamptz not null default now(),
+  resuelta_en      timestamptz
+);
+create index if not exists solicitudes_por_fecha on solicitudes (congregacion_id, creada_en desc);
+alter table solicitudes enable row level security;
+grant select, insert, update on solicitudes to authenticated;
+drop policy if exists ver_solicitudes on solicitudes;
+create policy ver_solicitudes on solicitudes for select using (congregacion_id = mi_congregacion() and mi_rol() in ('admin','superintendente'));
+drop policy if exists pedir_solicitudes on solicitudes;
+create policy pedir_solicitudes on solicitudes for insert
+  with check (congregacion_id = mi_congregacion() and mi_rol() in ('admin','superintendente') and estado = 'pendiente');
+drop policy if exists resolver_solicitudes on solicitudes;
+create policy resolver_solicitudes on solicitudes for update using (congregacion_id = mi_congregacion() and mi_rol() = 'admin')
+  with check (congregacion_id = mi_congregacion() and mi_rol() = 'admin');
+drop trigger if exists auditoria_solicitudes on solicitudes;
+create trigger auditoria_solicitudes after insert or update or delete on solicitudes for each row execute function registrar_cambio();

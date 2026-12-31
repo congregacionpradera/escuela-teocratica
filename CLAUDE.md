@@ -11,6 +11,7 @@ El responsable habla español y a menudo por voz: responder en español, corto y
 - `js/motor.js`: reglas S-38 y rotación (UMD, se prueba con Node).
 - `js/lecciones.js`: lecciones th (Seamos mejores lectores y maestros, 1-20) y lmd (Ame a las personas, código 100 + lección, con punto); calificación excelente / bueno / regular.
 - `js/datos.js`: sincronización con Supabase (REST, solo diferencias, cada 30 s).
+- `js/solicitudes.js`: solicitudes de cambio del equipo (qué cambia, aplicar, resumen y aviso por WhatsApp).
 - `js/config.js`: URL y clave publicable de Supabase (`activa: true`).
 - `data/programa-auto.js`: lo genera `tools/actualizar-programa.mjs` leyendo la Guía de actividades de jw.org (workflow semanal `actualizar-programa.yml`, lunes).
 - `supabase/`: esquema, RLS, auditoría (`registro_cambios`) y migraciones numeradas.
@@ -35,7 +36,7 @@ El responsable habla español y a menudo por voz: responder en español, corto y
 - Nunca subir nombres reales al repositorio (es público). Las pruebas usan datos ficticios.
 - Los nombres y asignaciones reales viven solo en Supabase. Los cambios de datos se entregan al responsable como SQL para pegar en el SQL Editor.
 - Nunca usar ni guardar la clave secreta de Supabase (`sb_secret_…`).
-- Todos los usuarios con acceso son del equipo y pueden editar (rol admin). Usuario sencillo: "equipo escuela" → `equipoescuela@congregacionpradera.app`.
+- El usuario del equipo programa, asigna, califica, anota ausencias y protege meses (rol `superintendente`). Los cambios en hermanos, nombramientos, ajustes y desproteger meses los **pide** (`js/solicitudes.js`, tabla `solicitudes`) y se aplican cuando el administrador los aprueba; el aviso es un enlace `wa.me` al número `ajustes.avisoWhatsApp`, sin nombres de terceros. Editar partes pide la contraseña de administrador (usuario `administrador`, rol `admin`; activación: `supabase/migraciones/005_modo_administrador.sql`). Usuario sencillo: "equipo escuela" → `equipoescuela@congregacionpradera.app`.
 
 ## Al publicar
 1. `npm test` (y con PostgreSQL si se tocan `datos.js` o `supabase/`).

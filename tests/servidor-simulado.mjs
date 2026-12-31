@@ -3,7 +3,7 @@
 // que inició sesión (rol "authenticated" + su id), así que la seguridad por filas se prueba de verdad.
 import { execFileSync } from "node:child_process";
 
-const PK = { progreso: ["congregacion_id", "semana_id", "casilla"], hermanos: ["congregacion_id", "id"], semanas: ["congregacion_id", "id"], asignaciones: ["congregacion_id", "semana_id", "casilla"], congregaciones: ["id"], usuarios: ["user_id"], registro_cambios: ["id"] };
+const PK = { solicitudes: ["id"], progreso: ["congregacion_id", "semana_id", "casilla"], hermanos: ["congregacion_id", "id"], semanas: ["congregacion_id", "id"], asignaciones: ["congregacion_id", "semana_id", "casilla"], congregaciones: ["id"], usuarios: ["user_id"], registro_cambios: ["id"] };
 const lit = v => `'${String(v).replace(/'/g, "''")}'`;
 const ident = s => { if (!/^[a-z_]+$/.test(s)) throw new Error("columna inválida " + s); return s; };
 
@@ -38,6 +38,12 @@ export function crearFetchSimulado(usuarios) {
         return responder(200, { access_token: x.id, refresh_token: x.id, expires_in: 3600, user: { id: x.id, email: b.email } });
       }
       if (u.pathname === "/auth/v1/logout") return responder(204);
+      const rpc = u.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
+      if (rpc) {
+        const s = (headers.Authorization || "").replace("Bearer ", "") || null;
+        const args = Object.entries(JSON.parse(body)).map(([k, v]) => `${ident(k)} => ${lit(typeof v === "object" ? JSON.stringify(v) : v)}`).join(", ");
+        psql(`select ${ident(rpc[1])}(${args})`, s); return responder(204);
+      }
       const t = u.pathname.replace("/rest/v1/", ""); if (!PK[t]) return responder(404, { message: "tabla desconocida" });
       const sub = (headers.Authorization || "").replace("Bearer ", "") || null;
       const p = u.searchParams;
@@ -51,7 +57,7 @@ export function crearFetchSimulado(usuarios) {
         const filas = JSON.parse(body); const cols = Object.keys(filas[0]).map(ident);
         const json = JSON.stringify(filas).replace(/\$j\$/g, "");
         const upd = cols.filter(c => !PK[t].includes(c)).map(c => `${c} = excluded.${c}`).join(", ");
-        psql(`insert into ${t} (${cols.join(",")}) select ${cols.join(",")} from json_populate_recordset(null::${t}, $j$${json}$j$) on conflict (${PK[t].join(",")}) do update set ${upd}`, sub);
+        psql(`insert into ${t} (${cols.join(",")}) select ${cols.join(",")} from json_populate_recordset(null::${t}, $j$${json}$j$) ${/merge-duplicates/.test(headers.Prefer || "") ? `on conflict (${PK[t].join(",")}) do update set ${upd}` : ""}`, sub);
         return responder(201);
       }
       if (method === "PATCH") {
