@@ -18,11 +18,10 @@
     const base = url.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
     let sesion = null;          // { access_token, refresh_token, expires_at, user: { id, email } }
     let yo = null;              // { user_id, congregacion_id, nombre, rol }
-    let equipo = null;          // sesión del equipo, guardada mientras se usa el modo administrador
     let ultimo = null;          // copia de lo último sincronizado, para calcular diferencias
     const LS = "etp_nube_sesion";
 
-    const guardarSesion = () => { if (equipo) return; /* la sesión de administrador nunca se guarda en el dispositivo */ try { almacen && (sesion ? almacen.setItem(LS, JSON.stringify(sesion)) : almacen.removeItem(LS)); } catch { } };
+    const guardarSesion = () => { try { almacen && (sesion ? almacen.setItem(LS, JSON.stringify(sesion)) : almacen.removeItem(LS)); } catch { } };
     try { const s = almacen && almacen.getItem(LS); if (s) sesion = JSON.parse(s); } catch { }
 
     async function pedir(ruta, { method = "GET", body, prefer, auth = true } = {}) {
@@ -61,35 +60,14 @@
     }
     async function cargarPerfil() {
       const filas = await pedir(`/rest/v1/usuarios?user_id=eq.${sesion.user.id}&select=*`);
-      if (!filas || !filas.length) { const e = new Error("Tu usuario aún no tiene una congregación asignada. Pídele al administrador que te dé acceso."); e.sinPerfil = true; throw e; }
+      if (!filas || !filas.length) { const e = new Error("Tu usuario aún no tiene una congregación asignada. Pídele al responsable que te dé acceso."); e.sinPerfil = true; throw e; }
       yo = filas[0];
       return yo;
     }
     // scope=local: cierra solo la sesión de este dispositivo (el usuario del equipo es compartido)
     const cerrarEnServidor = t => { if (t) f(base + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: key, Authorization: `Bearer ${t}` } }).catch(() => { }); };
 
-    /* Modo administrador: entra con la contraseña de administrador sin perder la sesión del equipo */
-    async function subirAAdmin(email, password) {
-      if (equipo) return yo;
-      const previo = { sesion, yo };
-      equipo = previo;
-      try {
-        await iniciarSesion(email, password);
-        if (yo.rol !== "admin" || yo.congregacion_id !== previo.yo.congregacion_id) throw new Error("Ese usuario no es administrador de esta congregación.");
-        return yo;
-      } catch (e) {
-        if (sesion !== previo.sesion) cerrarEnServidor(sesion && sesion.access_token);
-        sesion = previo.sesion; yo = previo.yo; equipo = null;
-        throw e;
-      }
-    }
-    function salirDeAdmin() {
-      if (!equipo) return;
-      cerrarEnServidor(sesion && sesion.access_token);
-      sesion = equipo.sesion; yo = equipo.yo; equipo = null; guardarSesion();
-    }
     function cerrarSesion() {
-      salirDeAdmin();
       const t = sesion && sesion.access_token;
       sesion = null; yo = null; ultimo = null; guardarSesion();
       cerrarEnServidor(t);
@@ -157,7 +135,7 @@
     /* El equipo (sin ser administrador) solo puede anotar ausencias o notas y proteger meses.
        La base de datos lo exige; aquí se revisa todo antes de enviar para no dejar cambios a medias. */
     async function enviarComoEquipo(d) {
-      const sinPermiso = () => { const e = new Error("No tienes permiso para hacer ese cambio: pídeselo al administrador."); e.status = 403; return e; };
+      const sinPermiso = () => { const e = new Error("No tienes permiso para hacer ese cambio: pídeselo al responsable."); e.status = 403; return e; };
       if (d.hermanosBorrar.length) throw sinPermiso();
       const antes = new Map((ultimo.hermanos || []).map(h => [h.id, h]));
       const resto = h => JSON.stringify({ ...h, ausencias: 0, notas: 0 });
@@ -202,7 +180,7 @@
     const resolver = (id, estado) => pedir(`/rest/v1/solicitudes?id=eq.${id}&estado=eq.pendiente`, { method: "PATCH", body: { estado, resuelta_en: new Date(ahora()).toISOString() }, prefer: "return=minimal" });
 
     return {
-      solicitudes, solicitar, resolver, iniciarSesion, cerrarSesion, subirAAdmin, salirDeAdmin, get enAdmin() { return !!equipo; }, cargar, sincronizar, diferencias, registro, usuarios, cargarPerfil,
+      solicitudes, solicitar, resolver, iniciarSesion, cerrarSesion, cargar, sincronizar, diferencias, registro, usuarios, cargarPerfil,
       get sesion() { return sesion; }, get yo() { return yo; },
       haySesion: () => !!sesion,
       _fijarUltimo: S => { ultimo = copia(S); }

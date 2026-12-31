@@ -28,7 +28,7 @@ function programarSync() {
     finally { sincronizando = false; }
   }, 800);
 }
-// Envía de una vez lo que esté por guardarse (antes de cambiar de usuario)
+// Envía de una vez lo que esté por guardarse
 async function vaciarSync() {
   for (let i = 0; sincronizando && i < 100; i++) await new Promise(r => setTimeout(r, 100));
   if (!pendiente) return;
@@ -46,7 +46,8 @@ async function recargarDeNube(forzar = false) {
 
 /* ---------- Administrador ----------
    Cambiar nombramientos, capacidades, la lista de hermanos y los ajustes de la congregación pide la clave de administrador.
-   En la nube, la contraseña es la del usuario administrador y el permiso lo da la base de datos.
+   En la nube no hay botón ni clave aparte: el responsable entra desde la pantalla de inicio con su propio usuario,
+   el permiso lo da la base de datos y el equipo solo ve la opción de pedir el cambio.
    Sin nube, aquí solo se guarda su huella SHA-256, nunca la clave. Es un candado de la app: evita cambios por error,
    pero no reemplaza el cifrado de los datos. */
 const ADMIN_HUELLA = "e831f2b9c2ff5993d9e4d9d0c1f8bd53a04ca8a00abe56c50d588ac3ed88f2cb";
@@ -56,7 +57,8 @@ async function huellaAdmin(t) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("etp-admin|" + t.trim().toUpperCase()));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
-function pedirAdmin(despues) {
+function pedirAdmin() {
+  if (NUBE) return toast("Ese cambio lo hace el responsable.");
   const d = $("#dlg");
   d.innerHTML = `<header><h3>Modo administrador</h3></header><form class="cuerpo" id="admForm">
     <p class="muted" style="margin-top:0">Para cambiar nombramientos, capacidades, la lista de hermanos o los ajustes de la congregación.</p>
@@ -67,22 +69,12 @@ function pedirAdmin(despues) {
   $("#admNo").onclick = () => d.close();
   $("#admForm").onsubmit = async e => {
     e.preventDefault();
-    if (NUBE) {
-      $("#admErr").textContent = "Verificando…";
-      try { await vaciarSync(); await NUBE.subirAAdmin(usuarioACorreo("administrador"), $("#admClave").value); }
-      catch (err) { $("#admErr").textContent = err.status === 400 ? "Esa no es la contraseña de administrador." : err.message || "No se pudo entrar."; return; }
-      admin = true; d.close(); render(); avisoSolicitudes(); toast("Modo administrador activo"); if (typeof despues === "function") despues(); return;
-    }
     if (await huellaAdmin($("#admClave").value) !== ADMIN_HUELLA) { $("#admErr").textContent = "Esa no es la clave de administrador."; return; }
     admin = true; sesion.setItem("etp_admin", "1"); d.close(); render(); toast("Modo administrador activo");
   };
 }
-async function salirAdmin() {
-  if (NUBE) { try { await vaciarSync(); } catch (e) { toast(e.message || "No se pudo guardar"); return; } NUBE.salirDeAdmin(); }
-  admin = false; sesion.removeItem("etp_admin"); render(); if (NUBE) avisoSolicitudes(); toast("Saliste del modo administrador");
-}
-// Quien entra directamente con un usuario administrador no necesita el botón
-const botonAdmin = () => NUBE && admin && !NUBE.enAdmin ? "" : admin ? `<button class="btn adm on" id="btnAdm" title="Salir del modo administrador">🔓 Administrador · Salir</button>` : `<button class="btn adm" id="btnAdm">🔑 Administrador</button>`;
+function salirAdmin() { admin = false; sesion.removeItem("etp_admin"); render(); toast("Saliste del modo administrador"); }
+const botonAdmin = () => NUBE ? "" : admin ? `<button class="btn adm on" id="btnAdm" title="Salir del modo administrador">🔓 Administrador · Salir</button>` : `<button class="btn adm" id="btnAdm">🔑 Administrador</button>`;
 const enlazarAdmin = () => { const b = $("#btnAdm"); if (b) b.onclick = () => admin ? salirAdmin() : pedirAdmin(); };
 let mesSel = null;
 
@@ -207,7 +199,7 @@ const nNoDisp = () => { const ws = semanasDelMes(); return S.hermanos.filter(p =
 async function protegerMes() {
   const fijo = mesFijo(), n = nombreMes(mesSel);
   if (fijo && puedePedir()) return pedirCambio(Solicitudes.desproteger(mesSel));
-  if (fijo && !admin) { toast("Para desproteger el mes hace falta el administrador"); return pedirAdmin(); }
+  if (fijo && !admin) return pedirAdmin();
   if (!await confirmar(fijo ? `¿Quitar la protección de ${n}? Se podrá volver a proponer y rehacer.` : `¿Proteger ${n}? La app no volverá a cambiar sus asignaciones; solo se podrán hacer cambios a mano.`, fijo ? "Quitar protección" : "🔒 Proteger")) return;
   const L = (S.ajustes.mesesFijos || []).filter(m => m !== mesSel);
   S.ajustes.mesesFijos = fijo ? L : [...L, mesSel].sort();
@@ -627,7 +619,7 @@ Se presentará en: ${x.sala}${x.rol === "Estudiante" ? textoLeccion(id, x.w, x.c
 
 /* Hermanos */
 V.hermanos = () => {
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Hermanos y hermanas</h2><p>${admin ? "Modo administrador: puedes cambiar nombramientos, capacidades y la lista." : "Toca un nombre para ver lo que puede hacer o anotar sus ausencias. Los nombramientos, capacidades y la lista cambian cuando el administrador lo aprueba."}</p></div>
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Hermanos y hermanas</h2><p>${admin ? "Modo administrador: puedes cambiar nombramientos, capacidades y la lista." : "Toca un nombre para ver lo que puede hacer o anotar sus ausencias. Los nombramientos, capacidades y la lista cambian cuando el responsable lo aprueba."}</p></div>
   <div class="spacer"></div><input type="text" id="busca" placeholder="Buscar">${botonAdmin()}${admin || puedePedir() ? `<button class="btn prim" id="addH">+ Agregar</button>` : ""}</div><div class="grupos" id="grupos"></div>`;
   const G = [["anciano", "Ancianos", p => p.nom === "anciano"], ["siervo", "Siervos ministeriales", p => p.nom === "siervo"],
     ["varon", "Varones", p => p.nom === "publicador" && p.sexo === "H"], ["hermana", "Hermanas", p => p.sexo === "M"]];
@@ -651,7 +643,7 @@ function editarPersona(p) {
   p = p ? JSON.parse(JSON.stringify(p)) : { id: "", nombre: "", sexo: "M", nom: "publicador", familia: "", activo: true, caps: { demo: true, ayudante: true }, notas: "", ausencias: [] };
   const d = $("#dlg");
   d.innerHTML = `<header><h3>${nuevo ? "Agregar hermano o hermana" : esc(p.nombre)}</h3></header><div class="cuerpo">
-    ${admin ? "" : pide ? `<div class="aviso" style="margin-bottom:12px">${nuevo ? "Se agregará cuando el administrador lo apruebe." : "Las ausencias y notas se guardan enseguida. Lo demás se le pide al administrador y cambia cuando lo apruebe."}</div>` : `<div class="aviso" style="margin-bottom:12px">Aquí puedes anotar ausencias y notas. El nombre, el nombramiento y lo que puede hacer los cambia el administrador.</div>`}
+    ${admin ? "" : pide ? `<div class="aviso" style="margin-bottom:12px">${nuevo ? "Se agregará cuando el responsable lo apruebe." : "Las ausencias y notas se guardan enseguida. Lo demás se le pide al responsable y cambia cuando lo apruebe."}</div>` : `<div class="aviso" style="margin-bottom:12px">Aquí puedes anotar ausencias y notas. El nombre, el nombramiento y lo que puede hacer los cambia el administrador.</div>`}
     <fieldset class="bloque" ${bloq}>
     <div class="campo"><label>Nombre completo</label><input type="text" id="hn" value="${esc(p.nombre)}"></div>
     <div class="row"><div class="campo" style="flex:1"><label>Sexo</label><select id="hs"><option value="H" ${p.sexo === "H" ? "selected" : ""}>Hombre</option><option value="M" ${p.sexo === "M" ? "selected" : ""}>Mujer</option></select></div>
@@ -777,7 +769,7 @@ function enlazarPautas() {
 V.ajustes = () => {
   const a = S.ajustes;
   $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Ajustes</h2><p>Datos de la congregación, respaldo y archivo cifrado para GitHub.</p></div><div class="spacer"></div>${botonAdmin()}</div>
-  ${admin ? "" : `<div class="aviso" style="max-width:720px;margin-bottom:10px">Los datos de la congregación ${puedePedir() ? "cambian cuando el administrador lo aprueba" : "solo los cambia el administrador"}.</div>`}
+  ${admin ? "" : `<div class="aviso" style="max-width:720px;margin-bottom:10px">Los datos de la congregación ${puedePedir() ? "cambian cuando el responsable lo aprueba" : "solo los cambia el responsable"}.</div>`}
   <fieldset class="bloque card" style="max-width:720px;display:grid;gap:4px" ${admin || puedePedir() ? "" : "disabled"}>
     <div class="row"><div class="campo" style="flex:2"><label>Nombre de la congregación</label><input type="text" id="aj-c" value="${esc(S.congregacion)}"></div>
     <div class="campo" style="flex:1"><label>Hora de inicio</label><input type="time" id="aj-h" value="${a.hora}"></div>
@@ -786,7 +778,7 @@ V.ajustes = () => {
     <label style="display:flex;gap:8px;margin:4px 0"><input type="checkbox" id="aj-sa" ${a.salaAux ? "checked" : ""}> Tenemos sala auxiliar</label>
     <label style="display:flex;gap:8px;margin:4px 0"><input type="checkbox" id="aj-pp" ${a.preferir.perlas === "siervo" ? "checked" : ""}> Preferir siervos ministeriales en “Busquemos perlas escondidas”</label>
     <label style="display:flex;gap:8px;margin:4px 0 12px"><input type="checkbox" id="aj-pc" ${a.preferir.consejero === "siervo" ? "checked" : ""}> Preferir siervos ministeriales como consejero de la sala auxiliar</label>
-    ${NUBE && admin ? `<div class="campo"><label>WhatsApp del administrador</label><input type="tel" id="aj-wa" value="${esc(a.avisoWhatsApp || "")}" placeholder="ej. 300 000 0000"><small class="muted">A este número le avisa el equipo cuando pide un cambio.</small></div>` : ""}
+    ${NUBE && admin ? `<div class="campo"><label>WhatsApp donde te avisan</label><input type="tel" id="aj-wa" value="${esc(a.avisoWhatsApp || "")}" placeholder="ej. 300 000 0000"><small class="muted">A este número le avisa el equipo cuando pide un cambio.</small></div>` : ""}
     <div><button class="btn prim" id="aj-ok">${puedePedir() ? "Pedir estos cambios" : "Guardar ajustes"}</button></div>
   </fieldset>
   ${NUBE ? seccionNube() : `<h3 style="margin:26px 0 10px">Compartir los cambios con los demás superintendentes</h3>
@@ -853,7 +845,7 @@ function pedirCambio(s) {
   d.innerHTML = `<header><h3>Pedir el cambio</h3></header><form class="cuerpo" id="solForm">${tarjetaSolicitud(s)}
     <div class="campo"><label>¿Quién lo pide?</label><input type="text" id="solQuien" maxlength="80" required value="${esc(localStorage.getItem("etp_pide") || "")}" placeholder="Tu nombre"></div>
     <div class="campo"><label>Motivo (opcional)</label><textarea id="solMotivo" rows="2" maxlength="500"></textarea></div>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="solNo">Cancelar</button><button class="btn prim" id="solOk">Enviar al administrador</button></div></form>`;
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="solNo">Cancelar</button><button class="btn prim" id="solOk">Enviar la solicitud</button></div></form>`;
   if (!abierto) d.showModal();
   $("#solNo").onclick = () => { d.close(); render(); };
   $("#solForm").onsubmit = async e => {
@@ -864,7 +856,7 @@ function pedirCambio(s) {
     catch (err) { $("#solOk").disabled = false; return toast(err.message || "No se pudo enviar"); }
     localStorage.setItem("etp_pide", pide); await cargarSolicitudes(); render();
     const wa = botonWhatsApp(pide);
-    d.innerHTML = `<header><h3>Solicitud guardada</h3></header><div class="cuerpo"><p style="margin:0">${wa ? "Falta un paso: avísale al administrador. Se abre WhatsApp con el mensaje listo y solo tocas enviar." : "El administrador la verá al abrir la app."} Nada cambia hasta que la apruebe.</p></div><footer><button class="btn" id="solFin">Cerrar</button>${wa}</footer>`;
+    d.innerHTML = `<header><h3>Solicitud guardada</h3></header><div class="cuerpo"><p style="margin:0">${wa ? "Falta un paso: avísale al responsable. Se abre WhatsApp con el mensaje listo y solo tocas enviar." : "El responsable la verá al abrir la app."} Nada cambia hasta que la apruebe.</p></div><footer><button class="btn" id="solFin">Cerrar</button>${wa}</footer>`;
     $("#solFin").onclick = () => d.close(); if (wa) $("#solWa").onclick = () => setTimeout(() => d.close(), 300);
   };
 }
@@ -874,10 +866,9 @@ function verSolicitudes() {
   const pie = s => `<div class="muted" style="margin-top:4px">Lo pide ${esc(s.pide)} · ${cuando(s.creada_en)}</div>${admin ? `<div class="row" style="margin-top:8px"><button class="btn prim" data-si="${s.id}">Aprobar</button><button class="btn" data-no="${s.id}">Rechazar</button></div>` : ""}`;
   d.innerHTML = `<header><h3>${admin ? "Cambios por aprobar" : "Cambios pedidos"}</h3></header><div class="cuerpo">${P.map(s => tarjetaSolicitud(s, pie(s))).join("") || `<p class="muted">No hay cambios pendientes.</p>`}
     ${R.length ? `<p class="muted" style="margin:14px 0 4px">Últimos resueltos</p>${R.map(s => `<div>${s.estado === "aprobada" ? "✅" : "✖️"} ${esc(Solicitudes.titulo(s))} · ${s.estado}</div>`).join("")}` : ""}</div>
-    <footer>${admin ? "" : `<button class="btn" id="solAdm" style="margin-right:auto">Soy el administrador</button>`}<button class="btn" id="solFin">Cerrar</button>${!admin && P.length ? botonWhatsApp(P[P.length - 1].pide) : ""}</footer>`;
+    <footer><button class="btn" id="solFin">Cerrar</button>${!admin && P.length ? botonWhatsApp(P[P.length - 1].pide) : ""}</footer>`;
   if (!d.open) d.showModal();
   $("#solFin").onclick = () => d.close();
-  if (!admin) $("#solAdm").onclick = () => { d.close(); pedirAdmin(verSolicitudes); };
   d.querySelectorAll("[data-si],[data-no]").forEach(b => b.onclick = async () => {
     d.querySelectorAll("[data-si],[data-no]").forEach(x => { x.disabled = true; });
     await resolverSolicitud(b.dataset.si || b.dataset.no, !!b.dataset.si); verSolicitudes();
@@ -948,7 +939,7 @@ async function entrarNube() {
   try {
     const yo = await NUBE.iniciarSesion(usuarioACorreo($("#correo").value), $("#clave").value);
     S = normalizar(await NUBE.cargar(), true); NUBE._fijarUltimo(S); localStorage.setItem(LS, JSON.stringify(S));
-    // El equipo programa y asigna; hermanos, nombramientos y ajustes piden la contraseña de administrador
+    // El equipo programa y asigna; hermanos, nombramientos y ajustes se piden al responsable, que entra con su propio usuario
     admin = yo.rol === "admin"; soloLectura = yo.rol === "lector";
     document.body.classList.toggle("solo-lectura", soloLectura);
     iniciar(); estadoNube("☁ Al día", "ok");

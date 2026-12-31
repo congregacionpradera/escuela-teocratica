@@ -92,16 +92,6 @@ test("el equipo anota ausencias y protege meses, pero no cambia nombramientos, c
   assert.throws(() => psql(`select proteger_mes('2027-02')`, U.lector));
 });
 
-test("modo administrador: pide su contraseña, cambia hermanos y al salir vuelve el usuario del equipo", opts, async () => {
-  const D = conexion(); await D.iniciarSesion("super@x", "s"); const S = await D.cargar();
-  await assert.rejects(D.subirAAdmin("admin@x", "mala"), /incorrectos/); assert.equal(D.yo.rol, "superintendente");
-  await assert.rejects(D.subirAAdmin("lector@x", "l"), /no es administrador/); assert.equal(D.yo.rol, "superintendente"); assert.equal(D.enAdmin, false);
-  await D.subirAAdmin("admin@x", "a"); assert.equal(D.yo.rol, "admin");
-  S.hermanos.find(x => x.id === "varon-16").activo = false; assert.ok((await D.sincronizar(S)).enviado);
-  D.salirDeAdmin(); assert.equal(D.yo.rol, "superintendente");
-  S.hermanos.find(x => x.id === "varon-16").activo = true; await assert.rejects(D.sincronizar(S), /permiso/);
-});
-
 test("solicitudes: el equipo pide, solo el administrador aprueba y el lector no las ve", opts, async () => {
   psql(`delete from solicitudes where congregacion_id='${CID}'`);
   const D = conexion(); await D.iniciarSesion("super@x", "s"); let S = await D.cargar();
