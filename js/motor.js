@@ -76,6 +76,24 @@
     const fin = new Date(fechaD(fecha).getTime() + 6 * 864e5).toISOString().slice(0, 10);
     return (p.ausencias || []).some(a => a.desde <= fin && (a.hasta || a.desde) >= fecha);
   }
+  /* Marca en qué semanas de una lista no está disponible una persona y devuelve sus ausencias nuevas.
+     Solo toca las semanas que cambian: las ausencias de otras fechas se conservan. */
+  const dia = (f, n) => new Date(fechaD(f).getTime() + n * 864e5).toISOString().slice(0, 10);
+  function marcarAusencias(ausencias, semanas, idsAusente) {
+    let L = (ausencias || []).map(a => ({ ...a, hasta: a.hasta || a.desde }));
+    const nuevas = [];
+    for (const w of [...semanas].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+      const ini = w.fecha, fin = dia(ini, 6), estaba = ausente({ ausencias: L }, ini), quiere = idsAusente.includes(w.id);
+      if (quiere && !estaba) {
+        const u = nuevas[nuevas.length - 1];
+        if (u && dia(u.hasta, 1) === ini) u.hasta = fin; else nuevas.push({ desde: ini, hasta: fin });
+      } else if (!quiere && estaba) {
+        L = L.flatMap(a => a.desde > fin || a.hasta < ini ? [a] : [
+          ...(a.desde < ini ? [{ ...a, hasta: dia(ini, -1) }] : []), ...(a.hasta > fin ? [{ ...a, desde: dia(fin, 1) }] : [])]);
+      }
+    }
+    return [...L, ...nuevas].sort((a, b) => a.desde.localeCompare(b.desde));
+  }
   function puede(p, cap, w) {
     if (!p.activo || ausente(p, w.fecha)) return false;
     if (cap === "=anciano") return p.nom === "anciano";
@@ -184,10 +202,32 @@
   }
 
   function generarMes(ctx, mes, todo = false) {
+    if (mesFijo(ctx.ajustes, mes)) return [];
     const av = [];
     ctx.semanas.filter(w => mesDe(w) === mes).forEach(w => av.push(...generarSemana(ctx, w, !todo)));
     return av;
   }
+
+  /* ---------- Reemplazos ----------
+     Quiénes pueden reemplazar a la persona de una casilla, del más indicado al menos indicado, con la misma
+     rotación del programa. No incluye a nadie que ya tenga parte esa semana ni a quien esté ausente. */
+  function sugerirReemplazo(ctx, w, k, deAyudante = false, n = 5) {
+    const c = casillas(w, ctx.ajustes).find(x => x.k === k); if (!c || c.cap === "=presidente") return [];
+    const A = (ctx.asignaciones || {})[w.id] || {}, a = A[k] || {};
+    // Solo cuentan las casillas vigentes (pueden quedar guardadas las de una sala auxiliar que ya no se usa)
+    const ocupados = new Set(casillas(w, ctx.ajustes).flatMap(x => [(A[x.k] || {}).p, (A[x.k] || {}).a]).filter(Boolean));
+    const otro = ctx.hermanos.find(h => h.id === (deAyudante ? a.p : a.a));
+    const compatible = p => !otro || p.sexo === otro.sexo || (c.familia && p.familia && p.familia === otro.familia);
+    const cap = deAyudante ? "ayudante" : c.cap, tipo = cap.replace("=", "");
+    const cand = ctx.hermanos.filter(p => puede(p, cap, w) && compatible(p));
+    const hist = historial(ctx, w.fecha), pt = promedioTipo(cand, tipo, hist), pref = (ctx.ajustes.preferir || {})[tipo];
+    return cand.filter(p => !ocupados.has(p.id))
+      .map(p => ({ p, s: puntaje(p, tipo, w.fecha, hist, pref, pt, () => 0), total: (hist.H[p.id] || {}).rec || 0, veces: cuenta(hist, p.id, tipo), ultima: (hist.H[p.id] || {}).ult || null }))
+      .sort((x, y) => y.s - x.s || x.p.nombre.localeCompare(y.p.nombre, "es")).slice(0, n);
+  }
+
+  /* ---------- Meses protegidos: ni "Proponer" ni "Rehacer" los tocan ---------- */
+  const mesFijo = (ajustes, mes) => ((ajustes || {}).mesesFijos || []).includes(mes);
 
   /* ---------- Validación: revisa un programa ya armado contra las reglas ---------- */
   function validarSemana(ctx, w) {
@@ -211,6 +251,6 @@
     return errores;
   }
 
-  return { VERSION, PESOS, fechaD, semanasEntre, mesDe, combinarSemanas, hayReunion, conAux, casillas, ausente, puede, grupoDe,
+  return { VERSION, PESOS, fechaD, semanasEntre, mesDe, combinarSemanas, hayReunion, conAux, casillas, ausente, marcarAusencias, sugerirReemplazo, mesFijo, puede, grupoDe,
     historial, cuenta, promedioTipo, puntaje, generarSemana, generarMes, validarSemana };
 });

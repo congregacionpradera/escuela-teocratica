@@ -60,6 +60,12 @@
     return ant && ant.leccion && porRecordar(ant.resultado) ? ant : null;
   }
 
+  /* Las últimas lecciones que trabajó (dos por defecto), la más reciente primero, con cualquier calificación.
+     Solo cuenta partes anteriores a `antesDe` que tengan lección. */
+  function ultimas(historial, antesDe = "9999", n = 2) {
+    return historial.filter(h => h.fecha < antesDe && h.leccion).slice(-n).reverse();
+  }
+
   /* Resumen: lecciones excelentes, la próxima parte, qué recordarle y la última anotación con consejo */
   function resumen(historial, hoy = "9999") {
     const logradas = new Set(historial.filter(h => h.resultado === "excelente" && h.leccion).map(h => h.leccion));
@@ -67,9 +73,11 @@
     const ultimaConConsejo = [...historial].reverse().find(h => h.resultado || h.nota) || null;
     const ultimaCalificada = [...historial].reverse().find(h => h.resultado) || null;
     const recordar = ultimaCalificada && ultimaCalificada.leccion && porRecordar(ultimaCalificada.resultado) ? ultimaCalificada : null;
+    // Ya presentadas (o calificadas): lo que está programado a futuro todavía no se ha trabajado
+    const ultimasDos = ultimas(historial.filter(h => h.fecha <= hoy || h.resultado));
     const pendientes = [...new Set(historial.filter(h => porRecordar(h.resultado) && h.leccion && !logradas.has(h.leccion)).map(h => h.leccion))];
-    return { logradas: [...logradas].sort((a, b) => a - b), total: 20, pendientes, recordar, ultimaConConsejo, proxima, partes: historial.length };
+    return { logradas: [...logradas].sort((a, b) => a - b), total: 20, pendientes, recordar, ultimas: ultimasDos, ultimaConConsejo, proxima, partes: historial.length };
   }
 
-  return { TH, LMD, RESULTADO, nivel, porRecordar, recordatorio, titulo, esEstudiante, historialEstudiante, resumen };
+  return { TH, LMD, RESULTADO, nivel, porRecordar, recordatorio, ultimas, titulo, esEstudiante, historialEstudiante, resumen };
 });

@@ -27,6 +27,9 @@ El responsable habla español y a menudo por voz: responder en español, corto y
 - Las lecciones siempre se toman de la Guía (también en semanas editadas a mano).
 - Calificación: si la última parte de un estudiante quedó en bueno o regular, en la siguiente se le recuerda esa lección (solo la inmediatamente anterior).
 - Semanas especiales (visita, asamblea, Conmemoración): se elige cuál semana es y si se ajusta sola, queda en blanco (`enBlanco`, no se autoasigna) o se edita.
+- Meses protegidos (`ajustes.mesesFijos`): ni Proponer ni Rehacer los cambian; los meses siguientes sí cuentan a quienes participaron.
+- No disponibles (botón en Programa): se guardan como `ausencias` del hermano, por semanas completas. Reemplazos con ⇄: `Motor.sugerirReemplazo`.
+- En cada estudiante se muestran sus últimas dos lecciones con calificación (`Lecciones.ultimas`).
 
 ## Seguridad y datos
 - Nunca subir nombres reales al repositorio (es público). Las pruebas usan datos ficticios.

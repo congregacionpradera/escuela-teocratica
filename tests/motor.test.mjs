@@ -193,3 +193,52 @@ test("lecciones: siempre se toman de la Guía, aunque la semana se haya editado 
   assert.equal(w.partes[1].leccion, 107);
   assert.equal(w.partes[1].punto, 4);
 });
+
+test("no disponibles: marcar y quitar semanas conserva las ausencias de otras fechas", () => {
+  const ws = [{ id: "a", fecha: "2027-01-04" }, { id: "b", fecha: "2027-01-11" }, { id: "c", fecha: "2027-01-18" }];
+  const M = Motor.marcarAusencias;
+  assert.deepEqual(M([], ws, ["a", "b"]), [{ desde: "2027-01-04", hasta: "2027-01-17" }], "semanas seguidas quedan en un solo periodo");
+  assert.deepEqual(M([], ws, ["a", "c"]).length, 2);
+  const larga = [{ desde: "2026-12-20", hasta: "2027-02-10" }];
+  assert.deepEqual(M(larga, ws, ["a", "b", "c"]), larga, "sin cambios no se toca nada");
+  assert.deepEqual(M(larga, ws, ["a", "c"]), [{ desde: "2026-12-20", hasta: "2027-01-10" }, { desde: "2027-01-18", hasta: "2027-02-10" }]);
+  assert.deepEqual(M([{ desde: "2027-01-12" }], ws, []), [], "un solo día también se quita");
+});
+
+test("un mes protegido no cambia, y los siguientes compensan a quienes participaron", () => {
+  const ctx = nuevoContexto();
+  Motor.generarMes(ctx, "2027-01");
+  const enero = JSON.stringify(ctx.asignaciones);
+  ctx.ajustes.mesesFijos = ["2027-01"];
+  Motor.generarMes(ctx, "2027-01", true);
+  assert.equal(JSON.stringify(ctx.asignaciones), enero);
+  // Quien no estuvo disponible en enero no recibe nada ese mes y en febrero entra a la rotación
+  const c2 = nuevoContexto(), an = c2.hermanos.find(h => h.id === "siervo-2"), ws = c2.semanas.filter(w => Motor.mesDe(w) === "2027-01");
+  an.ausencias = Motor.marcarAusencias([], ws, ws.map(w => w.id));
+  Motor.generarMes(c2, "2027-01"); assert.ok(!JSON.stringify(c2.asignaciones).includes('"siervo-2"'));
+  Motor.generarMes(c2, "2027-02"); assert.ok(JSON.stringify(c2.asignaciones).includes('"siervo-2"'));
+});
+
+test("reemplazos: solo personas libres, disponibles y aptas; el resultado cumple las reglas", () => {
+  const ctx = nuevoContexto();
+  Motor.generarMes(ctx, "2027-01"); Motor.generarMes(ctx, "2027-02");
+  for (const w of ctx.semanas.filter(x => Motor.mesDe(x) === "2027-02")) for (const c of Motor.casillas(w, ctx.ajustes)) {
+    if (c.cap === "=presidente" || c.k === "presidente") continue;
+    for (const ay of c.ayud ? [false, true] : [false]) {
+      const A = ctx.asignaciones[w.id], ocupados = Object.values(A).flatMap(a => [a.p, a.a]);
+      for (const { p } of Motor.sugerirReemplazo(ctx, w, c.k, ay)) {
+        assert.ok(!ocupados.includes(p.id));
+        const copia = structuredClone(ctx.asignaciones); copia[w.id][c.k][ay ? "a" : "p"] = p.id;
+        assert.deepEqual(Motor.validarSemana({ ...ctx, asignaciones: copia }, w), []);
+      }
+    }
+  }
+});
+
+test("reemplazos: lo que quedó guardado de la sala auxiliar no ocupa a nadie si ya no se usa", () => {
+  const ctx = nuevoContexto(); const w = ctx.semanas[0];
+  ctx.ajustes.salaAux = false;
+  ctx.hermanos = ctx.hermanos.filter(h => ["varon-1", "varon-2"].includes(h.id));
+  ctx.asignaciones = { [w.id]: { p3: { p: "varon-1" }, p3B: { p: "varon-2" } } };
+  assert.deepEqual(Motor.sugerirReemplazo(ctx, w, "p3").map(x => x.p.id), ["varon-2"]);
+});

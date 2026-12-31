@@ -65,3 +65,18 @@ test("calificación: si no fue excelente, en la siguiente parte se le recuerda s
   assert.equal(Lecciones.nivel("logrado"), "excelente");
   assert.equal(Lecciones.nivel("seguir"), "regular");
 });
+
+test("últimas dos lecciones: las más recientes primero, con cualquier calificación y sin contar lo futuro", () => {
+  const ctx = nuevoContexto();
+  const [w1, w2, w3, w4] = ctx.semanas;
+  const casillasDe = w => Motor.casillas(w, ctx.ajustes);
+  ctx.asignaciones = Object.fromEntries([w1, w2, w3, w4].map(w => [w.id, { p3: { p: "varon-1" } }]));
+  const pr = { [w1.id]: { p3: { leccion: 5, resultado: "regular" } }, [w2.id]: { p3: { leccion: 10, resultado: "excelente" } },
+    [w3.id]: { p3: { leccion: 11, resultado: "bueno" } }, [w4.id]: { p3: { leccion: 2 } } };
+  const H = Lecciones.historialEstudiante("varon-1", ctx.semanas, ctx.asignaciones, pr, casillasDe);
+  const lec = L => L.map(h => h.leccion);
+  assert.deepEqual(lec(Lecciones.ultimas(H, w4.fecha)), [11, 10]);
+  assert.deepEqual(lec(Lecciones.ultimas(H, w2.fecha)), [5], "si solo ha tenido una, se muestra una");
+  assert.deepEqual(lec(Lecciones.ultimas(H, w1.fecha)), []);
+  assert.deepEqual(lec(Lecciones.resumen(H, w3.fecha).ultimas), [11, 10], "la parte futura aún no cuenta");
+});

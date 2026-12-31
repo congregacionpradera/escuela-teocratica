@@ -182,19 +182,82 @@ function confirmar(texto, ok = "Sí", no = "Cancelar") {
   });
 }
 /* Programa */
+const mesFijo = (m = mesSel) => Motor.mesFijo(S.ajustes, m);
+const semanasDelMes = () => semanas().filter(w => mesDe(w) === mesSel);
+const nNoDisp = () => { const ws = semanasDelMes(); return S.hermanos.filter(p => p.activo && ws.some(w => Motor.ausente(p, w.fecha))).length; };
+async function protegerMes() {
+  const fijo = mesFijo(), n = nombreMes(mesSel);
+  if (!await confirmar(fijo ? `¿Quitar la protección de ${n}? Se podrá volver a proponer y rehacer.` : `¿Proteger ${n}? La app no volverá a cambiar sus asignaciones; solo se podrán hacer cambios a mano.`, fijo ? "Quitar protección" : "🔒 Proteger")) return;
+  const L = (S.ajustes.mesesFijos || []).filter(m => m !== mesSel);
+  S.ajustes.mesesFijos = fijo ? L : [...L, mesSel].sort();
+  guardar(); render(); toast(fijo ? "Mes sin protección" : n + " protegido");
+}
+/* No disponibles: quién no puede tener partes en todo el mes o en algunas semanas (se guarda como ausencias) */
+function noDisponibles() {
+  const ws = semanasDelMes().filter(hayReunion), d = $("#dlg");
+  const E = new Map(S.hermanos.filter(p => p.activo).map(p => [p.id, new Set(ws.filter(w => Motor.ausente(p, w.fecha)).map(w => w.id))]));
+  const antes = new Map([...E].map(([id, s]) => [id, [...s].sort().join()]));
+  const sinTilde = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  d.innerHTML = `<header><h3>No disponibles · ${esc(nombreMes(mesSel))}</h3><div style="font-size:13px;opacity:.85">Toca “Todo el mes” o las semanas en que no puede. No se le asignará nada en esas fechas.</div></header>
+    <div class="cuerpo"><input type="text" id="ndQ" placeholder="Buscar hermano o hermana" style="width:100%;margin-bottom:10px"><div id="ndL"></div></div>
+    <footer><button class="btn" id="ndNo">Cancelar</button><button class="btn prim" id="ndOk">Guardar</button></footer>`;
+  const orden = S.hermanos.filter(p => p.activo).sort((a, b) => (E.get(b.id).size > 0) - (E.get(a.id).size > 0) || a.nombre.localeCompare(b.nombre, "es"));
+  const dibujar = () => {
+    const q = sinTilde($("#ndQ", d).value.trim());
+    $("#ndL", d).innerHTML = orden.filter(p => !q || sinTilde(p.nombre).includes(q)).map(p => { const s = E.get(p.id);
+      return `<div class="nd ${s.size ? "on" : ""}"><b>${esc(p.nombre)}</b><div class="nd-b"><button type="button" class="chip ${s.size === ws.length ? "on" : ""}" data-id="${p.id}" data-w="*">Todo el mes</button>${ws.map(w => `<button type="button" class="chip ${s.has(w.id) ? "on" : ""}" data-id="${p.id}" data-w="${w.id}">${esc(w.titulo.replace(/ de .*/, ""))}</button>`).join("")}</div></div>`; }).join("") || `<p class="muted">No hay nadie con ese nombre.</p>`;
+  };
+  dibujar(); $("#ndQ", d).oninput = dibujar;
+  $("#ndL", d).onclick = e => { const b = e.target.closest(".chip"); if (!b) return; const s = E.get(b.dataset.id), w = b.dataset.w;
+    if (w === "*") { const todo = s.size === ws.length; s.clear(); if (!todo) ws.forEach(x => s.add(x.id)); } else s.has(w) ? s.delete(w) : s.add(w);
+    dibujar(); };
+  d.showModal();
+  $("#ndNo", d).onclick = () => d.close();
+  $("#ndOk", d).onclick = () => {
+    const avisos = [];
+    for (const [id, s] of E) {
+      if ([...s].sort().join() === antes.get(id)) continue;
+      const p = per(id); if (!p) continue; p.ausencias = Motor.marcarAusencias(p.ausencias, ws, [...s]);
+      for (const w of ws) if (s.has(w.id) && casillas(w).some(c => { const a = (S.asignaciones[w.id] || {})[c.k] || {}; return a.p === id || a.a === id; })) avisos.push(`${p.nombre} ya tiene parte en la semana del ${w.titulo}: usa ⇄ para reemplazarle.`);
+    }
+    guardar(); d.close(); render(); mostrarAvisos(avisos); toast("Guardado");
+  };
+}
+/* Reemplazar a alguien: la app sugiere a los más indicados según la rotación */
+function reemplazar(w, k, esAy) {
+  const c = casillas(w).find(x => x.k === k), a = (S.asignaciones[w.id] || {})[k]; if (!c || !a) return;
+  const L = Motor.sugerirReemplazo(ctxMotor(), w, k, esAy), d = $("#dlg");
+  d.innerHTML = `<header><h3>Reemplazar a ${esc(nom(esAy ? a.a : a.p))}</h3><div style="font-size:13px;opacity:.85">${esc(w.titulo)} · ${esc(c.lbl)}${esAy ? " · Ayudante" : ""}</div></header><div class="cuerpo">
+    <p class="muted" style="margin-top:0">Los más indicados según la rotación. Ninguno tiene otra parte esa semana.</p>
+    ${L.map(x => `<button type="button" class="sug" data-id="${x.p.id}"><b>${esc(x.p.nombre)}</b><small>${x.total} ${x.total === 1 ? "asignación" : "asignaciones"} en los últimos 6 meses${x.ultima ? ` · última hace ${semanasEntre(x.ultima, w.fecha)} sem` : ""}</small></button>`).join("") || `<p>No hay nadie libre para esta parte en esa semana.</p>`}
+  </div><footer><button class="btn" id="rNo">Cancelar</button></footer>`;
+  d.showModal(); $("#rNo", d).onclick = () => d.close();
+  d.querySelectorAll(".sug").forEach(b => b.onclick = () => {
+    a[esAy ? "a" : "p"] = b.dataset.id; a.lock = true;
+    if (k === "presidente") casillas(w).filter(x => x.cap === "=presidente").forEach(x => S.asignaciones[w.id][x.k] = { p: a.p, lock: true });
+    guardar(); d.close();
+    const t = document.querySelector(`.semana[data-id="${w.id}"]`); if (t) t.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id)));
+    toast("Reemplazo hecho: " + nom(b.dataset.id));
+  });
+}
 V.programa = () => {
   const ws = semanas().filter(w => mesDe(w) === mesSel || !mesSel);
   $("#view").innerHTML = `
   <div class="titulo-vista"><div><h2>Programa y asignaciones</h2><p>${soloLectura ? "Vista de solo lectura: aquí ves el programa y quién tiene cada parte." : "Propón el mes con un toque y ajusta lo que quieras. 🔒 fija una asignación para que no cambie."}</p></div>
     <div class="spacer"></div>${selectorMes()}
-    <button class="btn oro" id="gen">Proponer asignaciones</button>
-    <button class="btn" id="regen" title="Vuelve a calcular todo lo que no esté fijado">↻ Rehacer el mes</button></div>
+    ${mesFijo() ? "" : `<button class="btn oro" id="gen">Proponer asignaciones</button>
+    <button class="btn" id="regen" title="Vuelve a calcular todo lo que no esté fijado">↻ Rehacer el mes</button>`}
+    <button class="btn" id="noDisp">🚫 No disponibles${nNoDisp() ? ` (${nNoDisp()})` : ""}</button>
+    <button class="btn" id="proteger">${mesFijo() ? "🔓 Desproteger el mes" : "🔒 Proteger el mes"}</button></div>
+  ${mesFijo() ? `<div class="aviso" style="margin-bottom:14px">🔒 ${esc(nombreMes(mesSel))} está protegido: no se vuelve a asignar. Puedes hacer reemplazos con ⇄, y los meses siguientes sí tienen en cuenta a quienes ya participaron.</div>` : ""}
   <div id="avisos"></div><div id="sems"></div>`;
   enlazarMes();
   const cont = $("#sems");
   semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w)));
-  $("#gen").onclick = () => { mostrarAvisos(generarMes(mesSel, false)); refrescar(); toast("Asignaciones propuestas"); };
-  $("#regen").onclick = async () => { if (await confirmar("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.", "↻ Rehacer el mes")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
+  $("#noDisp").onclick = noDisponibles;
+  $("#proteger").onclick = protegerMes;
+  if (!mesFijo()) $("#gen").onclick = () => { mostrarAvisos(generarMes(mesSel, false)); refrescar(); toast("Asignaciones propuestas"); };
+  if (!mesFijo()) $("#regen").onclick = async () => { if (await confirmar("¿Rehacer todo el mes? Se conservan solo las asignaciones fijadas con 🔒.", "↻ Rehacer el mes")) { mostrarAvisos(generarMes(mesSel, true)); refrescar(); } };
   function refrescar() { cont.innerHTML = ""; semanas().filter(w => mesDe(w) === mesSel).forEach(w => cont.append(tarjetaSemana(w))); }
 };
 /* Semana especial: elegir cuál semana del mes es y qué hacer con ella */
@@ -215,6 +278,7 @@ function semanaEspecial(w0, tipo) {
     const id = d.querySelector("input[name=seEs]:checked").value, hacer = d.querySelector("input[name=seHacer]:checked").value;
     S.semanas[id] = Object.assign(S.semanas[id] || {}, { tipoSemana: tipo, enBlanco: hacer === "blanco" });
     const sinReunion = tipo === "asamblea" || tipo === "conmemoracion";
+    if (hacer === "auto" && !sinReunion && mesFijo(mesDe(w0))) { guardar(); d.close(); render(); mostrarAvisos(["El mes está protegido: se conservaron las asignaciones. Revisa a mano las que cambien por la semana especial."]); return; }
     if (hacer === "blanco" || sinReunion) delete S.asignaciones[id];
     else if (hacer === "auto") mostrarAvisos(Motor.generarSemana(ctxMotor(), semanas().find(x => x.id === id), false));
     guardar(); d.close(); render();
@@ -225,7 +289,7 @@ function semanaEspecial(w0, tipo) {
 function mostrarAvisos(av) { const d = $("#avisos"); if (d) d.innerHTML = av.length ? `<div class="aviso" style="margin-bottom:14px">${av.map(esc).join("<br>")}</div>` : ""; }
 
 function tarjetaSemana(w) {
-  const el = document.createElement("section"); el.className = "card semana";
+  const el = document.createElement("section"); el.className = "card semana"; el.dataset.id = w.id;
   const A = S.asignaciones[w.id] || {};
   const L = casillas(w);
   const hist = historial(w.fecha);
@@ -274,6 +338,7 @@ function tarjetaSemana(w) {
     if (k === "presidente") casillas(w).filter(c => c.cap === "=presidente").forEach(c => AA[c.k] = { p: a.p, lock: true });
     guardar(); el.replaceWith(tarjetaSemana(semanas().find(x => x.id === w.id)));
   });
+  el.querySelectorAll("button.rep").forEach(b => b.onclick = () => reemplazar(semanas().find(x => x.id === w.id), b.dataset.k, b.dataset.ay === "1"));
   el.querySelectorAll("button.consejo").forEach(b => b.onclick = () => abrirConsejo(w, b.dataset.k));
   el.querySelectorAll("button.lk").forEach(b => b.onclick = () => {
     const a = (S.asignaciones[w.id] || {})[b.dataset.k]; if (!a) return; a.lock = !a.lock; guardar(); b.classList.toggle("on", a.lock);
@@ -294,7 +359,7 @@ function selAsig(w, c, a, hist, esAy) {
   const opts = `<option value="">${esAy ? "— Ayudante —" : "— Sin asignar —"}</option>` + cand.map(p => `<option value="${p.id}" ${p.id === val ? "selected" : ""}>${esc(p.nombre)}${hace(p.id)}</option>`).join("");
   const sala = c.sala === "B" ? "B" : (c.sala === "" ? "A" : "");
   const dis = c.cap === "=presidente" ? "disabled" : "";
-  return `<div class="asig">${sala ? `<span class="sala" title="${sala === "A" ? "Auditorio principal" : "Sala auxiliar"}">${sala}</span>` : ""}<select data-k="${c.k}" data-ay="${esAy ? 1 : 0}" class="${val ? "" : "vacio"}" ${dis}>${opts}</select>${esAy ? "" : `<button class="lk ${a.lock ? "on" : ""}" data-k="${c.k}" title="Fijar">🔒</button>`}</div>`;
+  return `<div class="asig">${sala ? `<span class="sala" title="${sala === "A" ? "Auditorio principal" : "Sala auxiliar"}">${sala}</span>` : ""}<select data-k="${c.k}" data-ay="${esAy ? 1 : 0}" class="${val ? "" : "vacio"}" ${dis}>${opts}</select>${val && !dis ? `<button class="rep" data-k="${c.k}" data-ay="${esAy ? 1 : 0}" title="Reemplazar" aria-label="Reemplazar">⇄</button>` : ""}${esAy ? "" : `<button class="lk ${a.lock ? "on" : ""}" data-k="${c.k}" title="Fijar">🔒</button>`}</div>`;
 }
 
 /* ---------- Progreso de estudiantes (js/lecciones.js) ---------- */
@@ -309,6 +374,8 @@ function textoLeccion(id, w, c) {
 const ICONO = { excelente: "★", bueno: "●", regular: "▲" };
 const marcaNivel = r => r ? `<span class="niv niv-${r}" title="${Lecciones.RESULTADO[r]}">${ICONO[r]} ${Lecciones.RESULTADO[r]}</span>` : "";
 const casillasDe = w => casillas(w);
+// Las últimas dos lecciones que trabajó el estudiante, para tenerlas siempre presentes
+const listaUltimas = L => L.length ? `<div class="ultimas"><b>Últimas lecciones</b>${L.map(h => `<div><span>${esc(Lecciones.titulo(h.leccion, h.parte && h.parte.leccion === h.leccion ? h.parte.punto : 0))} <small>(${esc(h.titulo)})</small></span>${marcaNivel(h.resultado) || `<span class="niv sin">Sin calificar</span>`}</div>`).join("")}</div>` : "";
 const progresoDe = (w, k) => ((S.progreso || {})[w.id] || {})[k] || {};
 function leccionDe(w, c) { return progresoDe(w, c.k).leccion || (c.parte && c.parte.leccion) || null; }
 // Título de la lección de una casilla, con el punto que indica la Guía (en las demostraciones)
@@ -316,9 +383,11 @@ function tituloLeccion(w, c) { const n = leccionDe(w, c); return n ? Lecciones.t
 function lineaLeccion(w, c, a) {
   if (!Lecciones.esEstudiante(c.cap) || !a || !a.p) return "";
   const n = leccionDe(w, c), pr = progresoDe(w, c.k);
-  const rec = Lecciones.recordatorio(Lecciones.historialEstudiante(a.p, semanas(), S.asignaciones, S.progreso, casillasDe), w.fecha);
+  const H = Lecciones.historialEstudiante(a.p, semanas(), S.asignaciones, S.progreso, casillasDe);
+  const rec = Lecciones.recordatorio(H, w.fecha);
   return `<div class="lec">${marcaNivel(Lecciones.nivel(pr.resultado))}<span>${n ? esc(tituloLeccion(w, c)) : "Sin lección"}</span><button class="btn peq consejo" data-k="${c.k}">✎ Calificar</button></div>`
-    + (rec ? `<div class="lec rec">↩ Recordarle: ${esc(Lecciones.titulo(rec.leccion))} · ${Lecciones.RESULTADO[rec.resultado].toLowerCase()}${rec.nota ? ` · “${esc(rec.nota)}”` : ""}</div>` : "");
+    + (rec ? `<div class="lec rec">↩ Recordarle: ${esc(Lecciones.titulo(rec.leccion))} · ${Lecciones.RESULTADO[rec.resultado].toLowerCase()}${rec.nota ? ` · “${esc(rec.nota)}”` : ""}</div>` : "")
+    + listaUltimas(Lecciones.ultimas(H, w.fecha));
 }
 function abrirConsejo(w, k) {
   const c = casillas(w).find(x => x.k === k); const a = (S.asignaciones[w.id] || {})[k]; if (!c || !a || !a.p) return;
@@ -352,7 +421,7 @@ function abrirConsejo(w, k) {
 
 /* Pestaña Estudiantes: el progreso de cada uno */
 V.estudiantes = () => {
-  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Estudiantes</h2><p>Qué lección trabajó cada uno (folletos <i>Seamos mejores lectores y maestros</i> y <i>Ame a las personas</i>) y cómo le fue: excelente, bueno o regular. Si no fue excelente, se le recuerda en su próxima parte.</p></div>
+  $("#view").innerHTML = `<div class="titulo-vista"><div><h2>Estudiantes</h2><p>Qué lección trabajó cada uno (folletos <i>Seamos mejores lectores y maestros</i> y <i>Ame a las personas</i>) y cómo le fue: excelente, bueno o regular. En cada uno se ven sus últimas dos lecciones. Si no fue excelente, se le recuerda en su próxima parte.</p></div>
   <div class="spacer"></div><select id="fe"><option value="">Todos</option><option value="varon">Varones</option><option value="hermana">Hermanas</option><option value="siervo">Siervos ministeriales</option></select><input type="text" id="buscaE" placeholder="Buscar"></div><div class="estudiantes" id="est"></div>`;
   const hoy = new Date().toISOString().slice(0, 10);
   const dibujar = () => {
@@ -364,6 +433,7 @@ V.estudiantes = () => {
       <div class="row"><b>${esc(p.nombre)}</b><span class="spacer"></span><span class="badge" title="Lecciones excelentes">${R.logradas.length}/20</span></div>
       <div class="barra"><i style="width:${R.logradas.length * 5}%"></i></div>
       <div class="muted" style="font-size:13px">${R.proxima ? `Próxima: ${esc(R.proxima.titulo)} · ${R.proxima.leccion ? esc(Lecciones.titulo(R.proxima.leccion)) : "sin lección"}` : `${R.partes} partes registradas`}</div>
+      ${listaUltimas(R.ultimas)}
       ${R.recordar ? `<div class="lec rec" style="margin:4px 0 0">↩ Recordarle: ${esc(Lecciones.titulo(R.recordar.leccion))} · ${Lecciones.RESULTADO[R.recordar.resultado].toLowerCase()}</div>` : ""}
       ${R.ultimaConConsejo && R.ultimaConConsejo.nota ? `<div class="nota">“${esc(R.ultimaConConsejo.nota)}”</div>` : ""}
     </button>`).join("") || `<p class="muted">No hay estudiantes con esos filtros.</p>`;

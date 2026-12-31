@@ -241,3 +241,15 @@ input,select,textarea{color:var(--tinta);background-color:#fff}
 select option,select optgroup{color:var(--tinta);background:#fff}
 .opc{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35;cursor:pointer}
 .opc input{margin-top:3px}
+.ultimas{font-size:12px;color:var(--gris);margin:4px 0 0 24px;display:grid;gap:2px}
+.ultimas>div{display:flex;gap:6px;align-items:baseline}.ultimas>div>span:first-child{flex:1}
+.niv.sin{font-weight:500;color:var(--gris)}
+.estudiante{align-content:start}.estudiante .ultimas{margin:0}
+/* No disponibles y reemplazos */
+.rep{border:0;background:none;color:var(--azul);font-size:17px;cursor:pointer;padding:4px}
+.nd{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid #8883}
+.nd-b{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid #8886;background:none;color:inherit;cursor:pointer}
+.chip.on{background:#b3422f;border-color:#b3422f;color:#fff}
+.sug{display:grid;gap:2px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:1px solid #8885;border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.sug:hover{border-color:var(--azul)}.sug small{color:var(--gris)}
